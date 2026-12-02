@@ -16,7 +16,8 @@
                 BorderThickness="0,1,0,0" BorderBrush="{StaticResource ZoneHairline}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Log"
-                        Command="{Binding ToggleLogPaneCommand}" Margin="8,0,0,0"/>
+                        Command="{Binding ToggleLogPaneCommand}" Margin="8,0,0,0"
+                        ToolTip.Tip="Show or hide the detailed activity log. Useful when asking for help."/>
                 <Button DockPanel.Dock="Right" Content="Cancel"
                         Command="{Binding CancelCommand}"
                         IsVisible="{Binding IsBusy}" Margin="8,0,0,0"/>
@@ -73,8 +74,11 @@
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <PathIcon Classes="nav-icon" Data="{Binding Geometry}" Width="16" Height="16"
                                           VerticalAlignment="Center"/>
-                                <TextBlock Classes="nav-label" Text="{Binding Name}"
-                                           VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Classes="nav-label" Text="{Binding Name}"/>
+                                    <TextBlock Classes="nav-hint" Text="{Binding Hint}"
+                                               IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                </StackPanel>
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -87,6 +91,14 @@
         </Border>
 
         <!-- Page content -->
-        <ContentControl Content="{Binding SelectedNavItem.Page}" Margin="26,22"/>
+        <DockPanel Margin="26,22">
+            <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,14"
+                    IsVisible="{Binding IsPageLocked}" BorderBrush="{StaticResource ZoneAmber}">
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="This page is locked while an install or update is running, so changes can't clash with it. You can watch progress on the Install page or press Cancel at the bottom."/>
+            </Border>
+            <ContentControl Content="{Binding SelectedNavItem.Page}"
+                            IsEnabled="{Binding !IsPageLocked}"/>
+        </DockPanel>
     </DockPanel>
 </Window>

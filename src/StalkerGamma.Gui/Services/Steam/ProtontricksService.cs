@@ -88,12 +88,22 @@ public class ProtontricksService(LogService log)
 
     public async Task<bool> VerifyAsync(long unsignedAppId, CancellationToken ct = default)
     {
-        var (code, stdout, _) = await RunAsync(
-            "protontricks",
-            ["--no-bwrap", unsignedAppId.ToString(), "list-installed"],
-            TimeSpan.FromMinutes(2),
-            ct
-        );
+        int code;
+        string stdout;
+        try
+        {
+            (code, stdout, _) = await RunAsync(
+                "protontricks",
+                ["--no-bwrap", unsignedAppId.ToString(), "list-installed"],
+                TimeSpan.FromMinutes(2),
+                ct
+            );
+        }
+        catch (TimeoutException)
+        {
+            // A stalled check must not abort the install loop; treat as not installed and retry.
+            return false;
+        }
         if (code != 0)
         {
             return false;

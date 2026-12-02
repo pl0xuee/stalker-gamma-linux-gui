@@ -86,17 +86,18 @@ public partial class CliProfile : ObservableObject
         {
             var profilePath = ProfileUtility.ValidateProfileExists(Gamma);
             var mo2ProfilePath = Path.Join(profilePath, Mo2Profile);
-            if (!Directory.Exists(mo2ProfilePath))
+            var mo2ProfileModListPath = Path.Join(mo2ProfilePath, "modlist.txt");
+            // Keyed on modlist.txt, not the folder, and the folder is only created once the
+            // download succeeded: an earlier offline attempt must not leave an empty profile
+            // that is never repaired.
+            if (!File.Exists(mo2ProfileModListPath))
             {
-                Directory.CreateDirectory(mo2ProfilePath);
-                var mo2ProfileModListPath = Path.Join(mo2ProfilePath, "modlist.txt");
                 // Dispose the client and bound the wait: an offline "Set active" click would
                 // otherwise leak the handler and block on the default 100s timeout.
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-                await File.WriteAllTextAsync(
-                    mo2ProfileModListPath,
-                    await http.GetStringAsync(ModListUrl)
-                );
+                var modList = await http.GetStringAsync(ModListUrl);
+                Directory.CreateDirectory(mo2ProfilePath);
+                await File.WriteAllTextAsync(mo2ProfileModListPath, modList);
             }
             var profiles = new DirectoryInfo(profilePath)
                 .GetDirectories()

@@ -87,6 +87,9 @@ public partial class SteamSetupViewModel : ViewModelBase
         _compatToolCatalog = compatToolCatalog;
         _steamIntegration = steamIntegration;
         _protontricks = protontricks;
+        // An install (or a failed one-click Steam phase) changes what the requirements check
+        // would say, so re-check next time the page is shown instead of showing a stale result.
+        runner.Completed += (_, _) => _preflightRan = false;
         runner.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OperationRunner.IsBusy))

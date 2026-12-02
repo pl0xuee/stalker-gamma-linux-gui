@@ -151,8 +151,11 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         }
         catch (Exception e)
         {
-            StatusText = $"Could not set profile: {e.Message}";
             _log.Append($"Could not set MO2 profile: {e.Message}");
+            Refresh();
+            // Refresh overwrites StatusText with the profile count; keep the error visible.
+            StatusText = $"Could not set profile: {e.Message}";
+            return;
         }
         Refresh();
     }
@@ -187,8 +190,11 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         }
         catch (Exception e)
         {
-            StatusText = $"Could not delete profile: {e.Message}";
             _log.Append($"Could not delete MO2 profile: {e.Message}");
+            Refresh();
+            // Refresh overwrites StatusText with the profile count; keep the error visible.
+            StatusText = $"Could not delete profile: {e.Message}";
+            return;
         }
         Refresh();
     }

@@ -46,16 +46,34 @@ public class CliSettings
         }
         try
         {
-            return JsonSerializer.Deserialize(
+            var settings =
+                JsonSerializer.Deserialize(
                     File.ReadAllText(SettingsPath),
                     CliSettingsCtx.Default.CliSettings
                 ) ?? new CliSettings();
+            // "Profiles": null (or null entries) would NRE in ActiveProfile.
+            settings.Profiles ??= [];
+            settings.Profiles.RemoveAll(p => p is null);
+            return settings;
         }
         catch (JsonException)
         {
             // A corrupt settings.json must not brick the app; keep the broken file for
             // inspection and start fresh in memory (only persisted if the user saves).
-            File.Copy(SettingsPath, SettingsPath + ".corrupt", true);
+            try
+            {
+                File.Copy(SettingsPath, SettingsPath + ".corrupt", true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // best effort
+            }
+            return new CliSettings();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // e.g. root-owned after a `sudo` CLI run. Start fresh in memory rather than
+            // crash on launch; saving will surface the permission problem.
             return new CliSettings();
         }
     }

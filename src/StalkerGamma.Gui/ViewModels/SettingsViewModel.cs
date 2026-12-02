@@ -137,6 +137,15 @@ public partial class SettingsViewModel : ViewModelBase
                 _pendingUpdate.AssetSha256,
                 progress
             );
+            // The download takes a while; an install may have started meanwhile. Shutting down
+            // now would kill it, so leave the restart to the user.
+            if (Runner.IsBusy)
+            {
+                UpdateStatusText =
+                    $"{_pendingUpdate.LatestTag} is installed. Restart the app once the current operation finishes.";
+                _log.Append(UpdateStatusText);
+                return;
+            }
             _log.Append($"App updated to {_pendingUpdate.LatestTag}, restarting");
             UpdateStatusText = "Restarting…";
             System.Diagnostics.Process.Start(

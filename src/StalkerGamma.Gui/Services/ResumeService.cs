@@ -94,8 +94,45 @@ public class ResumeService(LogService log)
         }
     }
 
+    // GUI-only sidecar (the CLI's resume.txt format is left untouched): marks that the
+    // interrupted run was a one-click install, so Resume also runs the Steam phase.
+    private const string OneClickMarkerName = ".gui-oneclick-pending";
+
+    public void MarkOneClick(string gamma)
+    {
+        try
+        {
+            Directory.CreateDirectory(gamma);
+            File.WriteAllText(Path.Join(gamma, OneClickMarkerName), "");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log.Append($"Could not write one-click marker: {e.Message}");
+        }
+    }
+
+    public bool IsOneClick(string? gamma) =>
+        !string.IsNullOrWhiteSpace(gamma) && File.Exists(Path.Join(gamma, OneClickMarkerName));
+
+    public void ClearOneClick(string gamma)
+    {
+        try
+        {
+            var marker = Path.Join(gamma, OneClickMarkerName);
+            if (File.Exists(marker))
+            {
+                File.Delete(marker);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log.Append($"Could not delete one-click marker: {e.Message}");
+        }
+    }
+
     public void Delete(string gamma)
     {
+        ClearOneClick(gamma);
         try
         {
             var path = ResumeState.GetPath(gamma);

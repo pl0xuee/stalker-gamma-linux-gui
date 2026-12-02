@@ -22,6 +22,12 @@ public static class BinaryVdf
 
     public static Dictionary<string, object> Read(byte[] data)
     {
+        // A 0-byte file (Steam crashed while creating it) holds nothing to lose: treat it as
+        // empty rather than "truncated", which would block setup until the user deletes it.
+        if (data.Length == 0)
+        {
+            return [];
+        }
         var pos = 0;
         return ReadMap(data, ref pos);
     }

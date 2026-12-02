@@ -24,6 +24,15 @@ public partial class App : Application
         Services = BuildServices();
         Services.GetRequiredService<SetupUtilitiesService>().Setup();
 
+        // An exception escaping a button's async command lands here on the UI thread. Log it
+        // and keep the app alive; killing a window mid-install loses far more than one click.
+        var log = Services.GetRequiredService<LogService>();
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            log.Append($"Unexpected error: {e.Exception.Message}\n{e.Exception}");
+            e.Handled = true;
+        };
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow

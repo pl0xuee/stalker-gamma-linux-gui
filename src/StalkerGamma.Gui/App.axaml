@@ -69,6 +69,21 @@
             <Setter Property="FontSize" Value="12"/>
         </Style>
 
+        <!-- Collapsible sections read as cards, not Fluent's default black slab -->
+        <Style Selector="Expander">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
+            <Setter Property="Background" Value="{StaticResource ZoneCard}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ZoneHairline}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+            <Setter Property="Background" Value="#222B26"/>
+            <Setter Property="BorderBrush" Value="{StaticResource ZoneHairline}"/>
+        </Style>
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{StaticResource ZoneCard}"/>
             <Setter Property="BorderBrush" Value="{StaticResource ZoneHairline}"/>
@@ -113,6 +128,11 @@
             <Setter Property="LetterSpacing" Value="2"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{StaticResource ZoneMuted}"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem TextBlock.nav-hint">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="{StaticResource ZoneMuted}"/>
+            <Setter Property="Opacity" Value="0.75"/>
         </Style>
         <Style Selector="ListBox.nav ListBoxItem PathIcon.nav-icon">
             <Setter Property="Foreground" Value="{StaticResource ZoneMuted}"/>

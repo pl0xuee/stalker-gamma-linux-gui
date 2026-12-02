@@ -61,15 +61,27 @@ public partial class SteamLocator
     private static string? FindMostRecentUser(string root)
     {
         var loginusers = Path.Join(root, "config", "loginusers.vdf");
-        var text = File.ReadAllText(loginusers);
+        string text;
+        try
+        {
+            text = File.ReadAllText(loginusers);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Unreadable: fall through to the userdata scan below.
+            text = "";
+        }
         var users = new List<(long Id64, bool MostRecent, long Timestamp)>();
         foreach (Match block in UserBlockRx().Matches(text))
         {
-            var id64 = long.Parse(block.Groups["id"].Value);
+            if (!long.TryParse(block.Groups["id"].Value, out var id64))
+            {
+                continue;
+            }
             var body = block.Groups["body"].Value;
             var mostRecent = Regex.IsMatch(body, "\"MostRecent\"\\s+\"1\"");
             var tsMatch = Regex.Match(body, "\"Timestamp\"\\s+\"(?<ts>\\d+)\"");
-            var ts = tsMatch.Success ? long.Parse(tsMatch.Groups["ts"].Value) : 0;
+            var ts = tsMatch.Success && long.TryParse(tsMatch.Groups["ts"].Value, out var t) ? t : 0;
             users.Add((id64, mostRecent, ts));
         }
 
@@ -88,12 +100,19 @@ public partial class SteamLocator
         }
 
         // Fallback: newest numeric userdata dir (excluding 0).
-        return new DirectoryInfo(Path.Join(root, "userdata"))
-            .GetDirectories()
-            .Where(d => long.TryParse(d.Name, out var n) && n != 0)
-            .OrderByDescending(d => d.LastWriteTimeUtc)
-            .FirstOrDefault()
-            ?.Name;
+        try
+        {
+            return new DirectoryInfo(Path.Join(root, "userdata"))
+                .GetDirectories()
+                .Where(d => long.TryParse(d.Name, out var n) && n != 0)
+                .OrderByDescending(d => d.LastWriteTimeUtc)
+                .FirstOrDefault()
+                ?.Name;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     [GeneratedRegex("\"(?<id>7656119\\d+)\"\\s*\\{(?<body>[^}]*)\\}", RegexOptions.Singleline)]

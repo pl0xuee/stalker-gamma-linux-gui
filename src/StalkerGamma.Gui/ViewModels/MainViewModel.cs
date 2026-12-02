@@ -13,7 +13,17 @@ using StalkerGamma.Gui.Services;
 namespace StalkerGamma.Gui.ViewModels;
 
 /// <summary>Icon is an SVG path (24x24 grid) drawn by a PathIcon, so every glyph renders at the same size.</summary>
-public sealed record NavItem(string Name, string Icon, ViewModelBase Page)
+/// <param name="LockDuringRun">
+/// Page edits files the engine is using (settings, modlist.txt, MO2 profiles), so it's greyed
+/// out while an operation runs.
+/// </param>
+public sealed record NavItem(
+    string Name,
+    string Icon,
+    ViewModelBase Page,
+    string Hint = "",
+    bool LockDuringRun = false
+)
 {
     public Avalonia.Media.Geometry Geometry { get; } = Avalonia.Media.Geometry.Parse(Icon);
 }
@@ -38,10 +48,14 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<string> LogLines { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPageLocked))]
     public partial NavItem? SelectedNavItem { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPageLocked))]
     public partial bool IsBusy { get; set; }
+
+    public bool IsPageLocked => IsBusy && SelectedNavItem?.LockDuringRun == true;
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "Ready";
@@ -73,12 +87,13 @@ public partial class MainViewModel : ViewModelBase
         _log = log;
         NavItems =
         [
-            new NavItem("INSTALL", NavIcons.Install, install),
-            new NavItem("UPDATES", NavIcons.Updates, updates),
-            new NavItem("MODS", NavIcons.Mods, mods),
-            new NavItem("MO2 PROFILES", NavIcons.Profiles, profiles),
-            new NavItem("SETTINGS", NavIcons.Settings, settings),
-            new NavItem("STEAM", NavIcons.Steam, steamSetup),
+            // Ordered by a newcomer's journey: install → play via Steam → keep updated → tinker.
+            new NavItem("INSTALL", NavIcons.Install, install, "Start here"),
+            new NavItem("STEAM", NavIcons.Steam, steamSetup, "Add to Steam & play"),
+            new NavItem("UPDATES", NavIcons.Updates, updates, "Get the latest GAMMA"),
+            new NavItem("MODS", NavIcons.Mods, mods, "Turn mods on or off", LockDuringRun: true),
+            new NavItem("MO2 PROFILES", NavIcons.Profiles, profiles, "Mod Organizer profiles", LockDuringRun: true),
+            new NavItem("SETTINGS", NavIcons.Settings, settings, "Folders & downloads", LockDuringRun: true),
         ];
         SelectedNavItem = NavItems[0];
 

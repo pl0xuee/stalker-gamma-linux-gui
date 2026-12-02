@@ -34,14 +34,31 @@ public partial class CompatToolCatalog
         var tools = new List<CompatTool>();
         foreach (var dir in dirs.Distinct().Where(System.IO.Directory.Exists))
         {
-            foreach (var toolDir in System.IO.Directory.GetDirectories(dir))
+            string[] toolDirs;
+            try
+            {
+                toolDirs = System.IO.Directory.GetDirectories(dir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                continue; // e.g. a root-owned 0700 dir under /usr/share
+            }
+            foreach (var toolDir in toolDirs)
             {
                 var vdf = Path.Join(toolDir, "compatibilitytool.vdf");
                 if (!File.Exists(vdf) || !File.Exists(Path.Join(toolDir, "proton")))
                 {
                     continue;
                 }
-                var text = File.ReadAllText(vdf);
+                string text;
+                try
+                {
+                    text = File.ReadAllText(vdf);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
                 // First key inside "compat_tools" is the internal name Steam uses in CompatToolMapping.
                 var nameMatch = InternalNameRx().Match(text);
                 var displayMatch = DisplayNameRx().Match(text);

@@ -161,6 +161,16 @@ public partial class UpdatesViewModel : ViewModelBase
             _log.Append("No active profile — create one in Settings first.");
             return;
         }
+        // Applying on top of a half-finished install would delete its resume.txt and report
+        // "Updates applied" on a broken GAMMA.
+        if (!resume && _resume.Find(p.Gamma)?.Command == ResumeService.FullInstallCommand)
+        {
+            SummaryText =
+                "An unfinished install was found. Finish it first: go to the Install page and press Resume.";
+            _log.Append(SummaryText);
+            return;
+        }
+        var gamma = p.Gamma;
         var result = await _runner.RunAsync(
             resume ? "Resume update" : "Update apply",
             async (sp, ct) =>
@@ -169,12 +179,12 @@ public partial class UpdatesViewModel : ViewModelBase
                 var settings = sp.GetRequiredService<StalkerGammaSettings>();
                 var resumeState = await _resume.LoadAsync(
                     resume,
-                    p.Gamma,
+                    gamma,
                     ResumeService.UpdateApplyCommand,
                     ct
                 );
                 var updateArgs = GammaInstallerArgs
-                    .Create(p.Anomaly, p.Gamma, p.Cache)
+                    .Create(p.Anomaly, gamma, p.Cache)
                     .WithCancellationToken(ct)
                     .WithMo2Profile(p.Mo2Profile)
                     .WithMinimal(Minimal)
@@ -193,10 +203,10 @@ public partial class UpdatesViewModel : ViewModelBase
                 }
                 catch
                 {
-                    _resume.Write(resumeState, p.Gamma);
+                    _resume.Write(resumeState, gamma);
                     throw;
                 }
-                _resume.Delete(p.Gamma);
+                _resume.Delete(gamma);
             }
         );
         if (result.Outcome == OperationOutcome.Succeeded)

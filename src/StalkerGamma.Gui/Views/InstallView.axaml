@@ -46,17 +46,28 @@
                         <Button Content="⚡ One-click install" Classes="accent" FontSize="15"
                                 Padding="20,10" Command="{Binding OneClickInstallCommand}"
                                 IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,14,0"/>
-                        <CheckBox Content="Set up Steam afterwards (Steam restarts)"
-                                  IsChecked="{Binding SetupSteamAfter}" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <CheckBox Content="Set up Steam afterwards (Steam restarts)"
+                                      IsChecked="{Binding SetupSteamAfter}"
+                                      ToolTip.Tip="When the download finishes, add GAMMA to your Steam library with Proton so you can press Play there. Steam is closed and reopened once."/>
+                            <CheckBox Content="Keep going if my connection drops"
+                                      IsChecked="{Binding AutoRetryNetworkErrors}"
+                                      ToolTip.Tip="If the internet drops (Wi-Fi blip, VPN server switch), wait and pick up where it left off instead of stopping. Tries up to 3 times."/>
+                        </StackPanel>
                     </WrapPanel>
                     <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                               Text="Everything in one run: creates a default profile if you have none (~/Games/GAMMA), downloads and installs Anomaly plus all GAMMA mods (~40 GB), adds the Steam shortcut with your newest Proton, creates the prefix and installs prerequisites. When it finishes, press Play in Steam."/>
+                               Text="New here? This is the only button you need. It downloads and installs Anomaly plus all GAMMA mods (~40 GB, can take an hour or more), then adds GAMMA to Steam. When it says All done, press Play in Steam."/>
+                    <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                               Text="If it gets interrupted, come back here and press Resume. Nothing already downloaded is lost."/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Target paths + options -->
-        <Border Grid.Row="4" Classes="card" Margin="0,0,0,14">
+        <!-- Target paths + options: collapsed so first-timers only see the one-click path -->
+        <Expander Grid.Row="4" Margin="0,0,0,14" HorizontalAlignment="Stretch"
+                  Header="Install location, advanced options and tools">
+        <StackPanel Spacing="14">
+        <Border Classes="card">
             <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Classes="eyebrow" Text="TARGET" VerticalAlignment="Center"/>
@@ -74,12 +85,18 @@
                 <TextBlock Classes="muted" FontSize="11"
                            Text="Paths come from the active profile — change them on the Settings page."/>
                 <WrapPanel>
-                    <CheckBox Content="Minimal (delete cache after extract)" IsChecked="{Binding Minimal}" Margin="0,0,18,0"/>
-                    <CheckBox Content="Offline (from cache)" IsChecked="{Binding Offline}" Margin="0,0,18,0"/>
-                    <CheckBox Content="Skip GitHub downloads" IsChecked="{Binding SkipGithubDownloads}" Margin="0,0,18,0"/>
-                    <CheckBox Content="Skip extract on hash match" IsChecked="{Binding SkipExtractOnHashMatch}" Margin="0,0,18,0"/>
-                    <CheckBox Content="Preserve user.ltx" IsChecked="{Binding PreserveUserSettings}" Margin="0,0,18,0"/>
-                    <CheckBox Content="Preserve MCM settings" IsChecked="{Binding PreserveMcmSettings}" Margin="0,0,18,0"/>
+                    <CheckBox Content="Minimal (delete cache after extract)" IsChecked="{Binding Minimal}" Margin="0,0,18,0"
+                              ToolTip.Tip="Saves disk space by deleting downloaded archives once they're installed. Future updates will have to download them again."/>
+                    <CheckBox Content="Offline (from cache)" IsChecked="{Binding Offline}" Margin="0,0,18,0"
+                              ToolTip.Tip="Install from archives already in your cache folder, without downloading. Needs local copies of the mod list files."/>
+                    <CheckBox Content="Skip GitHub downloads" IsChecked="{Binding SkipGithubDownloads}" Margin="0,0,18,0"
+                              ToolTip.Tip="Don't re-download the GAMMA repositories from GitHub; use the copies already in the cache."/>
+                    <CheckBox Content="Skip extract on hash match" IsChecked="{Binding SkipExtractOnHashMatch}" Margin="0,0,18,0"
+                              ToolTip.Tip="Faster reinstalls: don't re-extract a mod whose archive hasn't changed."/>
+                    <CheckBox Content="Preserve user.ltx" IsChecked="{Binding PreserveUserSettings}" Margin="0,0,18,0"
+                              ToolTip.Tip="Keep your game settings (graphics, keybinds) when reinstalling."/>
+                    <CheckBox Content="Preserve MCM settings" IsChecked="{Binding PreserveMcmSettings}" Margin="0,0,18,0"
+                              ToolTip.Tip="Keep your in-game Mod Configuration Menu settings when reinstalling."/>
                     <CheckBox Content="Anomaly mirror (experimental, faster)" IsChecked="{Binding UseAnomalyMirror}"
                               ToolTip.Tip="Download a repacked Anomaly archive from files.faith-beam.com first, falling back to ModDB if it fails."/>
                 </WrapPanel>
@@ -102,22 +119,34 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="5" Spacing="6" Margin="0,0,0,14">
-            <WrapPanel>
-                <Button Content="Full install" Command="{Binding FullInstallCommand}"
-                        IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"/>
-                <Button Content="Anomaly only" Command="{Binding AnomalyInstallCommand}"
-                        IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"/>
-                <Button Content="Verify Anomaly" Command="{Binding CheckAnomalyCommand}"
-                        IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"/>
-                <Button Content="Purge shader cache" Command="{Binding PurgeShaderCacheCommand}"
-                        IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"/>
-                <Button Content="Delete ReShade" Command="{Binding DeleteReshadeCommand}"
-                        IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"/>
-            </WrapPanel>
-            <TextBlock Text="{Binding CheckResultText}" Classes="mono muted" TextWrapping="Wrap"
-                       IsVisible="{Binding CheckResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <Border Classes="card">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="eyebrow" Text="TOOLS"/>
+                <WrapPanel>
+                    <Button Content="Full install (no Steam)" Command="{Binding FullInstallCommand}"
+                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
+                            ToolTip.Tip="Download and install everything, but don't touch Steam. Use the Steam page afterwards."/>
+                    <Button Content="Anomaly only" Command="{Binding AnomalyInstallCommand}"
+                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
+                            ToolTip.Tip="Install just the base game (Anomaly) without the GAMMA mods."/>
+                    <Button Content="Verify Anomaly" Command="{Binding CheckAnomalyCommand}"
+                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
+                            ToolTip.Tip="Check the base game files for damage or missing files."/>
+                    <Button Content="Purge shader cache" Command="{Binding PurgeShaderCacheCommand}"
+                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
+                            ToolTip.Tip="Fixes some graphics glitches after a driver or mod update. The game rebuilds shaders on next launch."/>
+                    <Button Content="Delete ReShade" Command="{Binding DeleteReshadeCommand}"
+                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
+                            ToolTip.Tip="Remove ReShade's files from the game folder (a common cause of crashes under Proton)."/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
         </StackPanel>
+        </Expander>
+
+        <TextBlock Grid.Row="5" Text="{Binding CheckResultText}" Classes="mono muted" TextWrapping="Wrap"
+                   Margin="0,0,0,14"
+                   IsVisible="{Binding CheckResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
         <Grid Grid.Row="6">
             <DataGrid ItemsSource="{Binding ModRows}" IsReadOnly="True" MinHeight="100"

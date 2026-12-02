@@ -11,12 +11,13 @@ TARGET="${1:?usage: setup-deps.sh <target-dir>}"
 mkdir -p "$TARGET/resources"
 
 CURL_IMPERSONATE_VERSION="v2.2.3"
-SEVENZIP_VERSION="2603"
+SEVENZIP_VERSION="2606"
+SEVENZIP_TAG="26.06"
 # Pinned SHA-256 of the versioned artifacts. If a download fails verification, the upstream
 # asset changed under a fixed version tag (tampering or re-release) — investigate, don't
 # just bump the hash blindly.
 CURL_IMPERSONATE_SHA256="d5eb746c109be4d945cc5fcbe8a5c4940471041be4901439d50111cc3c83359d"
-SEVENZIP_SHA256="dc99eff5008f1ab79bd7084c68513701547a808a89502bf4133683535ab3c695"
+SEVENZIP_SHA256="2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -55,7 +56,7 @@ fi
 
 if [[ ! -f "$TARGET/resources/7zz" ]]; then
     echo "==> 7-Zip ${SEVENZIP_VERSION}"
-    curl -fLo "$WORK/7z.tar.xz" "https://www.7-zip.org/a/7z${SEVENZIP_VERSION}-linux-x64.tar.xz"
+    curl -fLo "$WORK/7z.tar.xz" "https://github.com/ip7z/7zip/releases/download/${SEVENZIP_TAG}/7z${SEVENZIP_VERSION}-linux-x64.tar.xz"
     verify_sha256 "$WORK/7z.tar.xz" "$SEVENZIP_SHA256"
     tar -xf "$WORK/7z.tar.xz" -C "$WORK" 7zz
     cp "$WORK/7zz" "$TARGET/resources/7zz"

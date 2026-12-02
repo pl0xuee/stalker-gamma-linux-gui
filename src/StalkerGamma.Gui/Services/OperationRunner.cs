@@ -77,15 +77,12 @@ public class OperationRunner(
             result = new OperationResult(OperationOutcome.Succeeded);
             log.Append($"{name}: finished");
         }
-        catch (OperationCanceledException)
-        {
-            result = new OperationResult(OperationOutcome.Cancelled);
-            log.Append($"{name}: cancelled");
-        }
         catch (Exception) when (_cts?.IsCancellationRequested == true)
         {
             // The engine wraps cancellation in its own exception types ("Error extracting
-            // repo" with a canceled inner task), so go by the token, not the exception.
+            // repo" with a canceled inner task), so go by the token, not the exception. An
+            // OperationCanceledException without a cancel request (e.g. an HTTP timeout) is a
+            // failure and falls through so its message is logged.
             result = new OperationResult(OperationOutcome.Cancelled);
             log.Append($"{name}: cancelled");
         }

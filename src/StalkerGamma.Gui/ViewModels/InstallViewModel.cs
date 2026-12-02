@@ -69,6 +69,10 @@ public partial class InstallViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool SetupSteamAfter { get; set; } = true;
 
+    /// <summary>On a dropped connection, wait and resume instead of failing the whole install.</summary>
+    [ObservableProperty]
+    public partial bool AutoRetryNetworkErrors { get; set; } = true;
+
     /// <summary>Experimental: pull the repacked Anomaly archive (extracts faster), falling back to ModDB.</summary>
     [ObservableProperty]
     public partial bool UseAnomalyMirror { get; set; }
@@ -140,9 +144,11 @@ public partial class InstallViewModel : ViewModelBase
         var pending = _resume.Find(_settings.ActiveProfile?.Gamma);
         // An unfinished update is the Updates page's to offer.
         _resumeIsFullInstall = pending?.Command == ResumeService.FullInstallCommand;
-        ResumeText = _resumeIsFullInstall
-            ? "The last install did not finish. Resume skips everything that already completed."
-            : "";
+        _resumeIsOneClick = _resumeIsFullInstall && _resume.IsOneClick(_settings.ActiveProfile?.Gamma);
+        ResumeText = !_resumeIsFullInstall ? ""
+            : _resumeIsOneClick
+                ? "The last one-click install did not finish. Resume skips everything that already completed, then sets up Steam."
+            : "The last install did not finish. Resume skips everything that already completed.";
     }
 
     [RelayCommand]
@@ -150,6 +156,12 @@ public partial class InstallViewModel : ViewModelBase
     {
         if (!_resumeIsFullInstall)
         {
+            return;
+        }
+        if (_resumeIsOneClick)
+        {
+            // The marker records that this run was meant to end in Steam setup.
+            await RunOneClickAsync(resume: true, setupSteam: true);
             return;
         }
         await RunFullInstallAsync(resume: true);
@@ -186,12 +198,17 @@ public partial class InstallViewModel : ViewModelBase
         {
             return;
         }
-        Dispatcher.UIThread.Post(ModRows.Clear);
+        ModRows.Clear();
         _rowLookup.Clear();
+        if (!resume)
+        {
+            // A fresh plain install replaces any interrupted one-click run.
+            _resume.ClearOneClick(p.Gamma);
+        }
 
         await _runner.RunAsync(
             resume ? "Resume install" : "Full install",
-            (sp, ct) => FullInstallCoreAsync(sp, p, resume, ct)
+            (sp, ct) => InstallWithRetryAsync(sp, p, resume, ct)
         );
     }
 
@@ -220,7 +237,9 @@ public partial class InstallViewModel : ViewModelBase
 
     /// <summary>One click: default profile if needed → full install → Steam setup.</summary>
     [RelayCommand]
-    private async Task OneClickInstallAsync()
+    private Task OneClickInstallAsync() => RunOneClickAsync(resume: false, SetupSteamAfter);
+
+    private async Task RunOneClickAsync(bool resume, bool setupSteam)
     {
         var p = _settings.ActiveProfile;
         if (p is null)
@@ -239,15 +258,22 @@ public partial class InstallViewModel : ViewModelBase
         }
 
         Services.Steam.SteamSetupContext? steamCtx = null;
-        if (SetupSteamAfter)
+        if (setupSteam)
         {
             var (ctx, problem) = await BuildSteamContextAsync(p);
-            if (ctx is null)
+            if (ctx is null && !resume)
             {
                 CheckResultText = $"Steam setup blocked: {problem}";
                 _log.Append($"Cannot set up Steam: {problem}");
                 _log.Append("Fix the issue or untick 'Set up Steam afterwards', then retry.");
                 return;
+            }
+            if (ctx is null)
+            {
+                // Don't hold 40 GB of progress hostage to a Steam prerequisite.
+                _log.Append(
+                    $"Steam setup isn't possible right now ({problem}). Resuming the install only; run it from the Steam page afterwards."
+                );
             }
             steamCtx = ctx;
         }
@@ -256,14 +282,17 @@ public partial class InstallViewModel : ViewModelBase
         {
             return;
         }
-        Dispatcher.UIThread.Post(ModRows.Clear);
+        ModRows.Clear();
         _rowLookup.Clear();
+        var gamma = p.Gamma;
+        _resume.ClearOneClick(gamma);
 
-        await _runner.RunAsync(
-            "One-click install",
+        CheckResultText = "";
+        var result = await _runner.RunAsync(
+            resume ? "Resume one-click install" : "One-click install",
             async (sp, ct) =>
             {
-                await FullInstallCoreAsync(sp, p, resume: false, ct);
+                await InstallWithRetryAsync(sp, p, resume, ct);
                 if (steamCtx is not null)
                 {
                     if (!File.Exists(steamCtx.Mo2Exe))
@@ -280,6 +309,69 @@ public partial class InstallViewModel : ViewModelBase
                 }
             }
         );
+        // Written after the run (not before) so it only ever sits beside the resume.txt this
+        // run produced. Lets Resume finish the job, Steam included.
+        var interrupted = result.Outcome != OperationOutcome.Succeeded && _resume.Find(gamma) is not null;
+        if (interrupted && steamCtx is not null)
+        {
+            _resume.MarkOneClick(gamma);
+        }
+        RefreshResume();
+        CheckResultText = result.Outcome switch
+        {
+            OperationOutcome.Succeeded when steamCtx is not null =>
+                $"All done! Open Steam and press Play on '{steamCtx.AppName}'.",
+            OperationOutcome.Succeeded => "Install finished. Use the Steam page to add GAMMA to Steam.",
+            _ when interrupted =>
+                "The install stopped before finishing. Press Resume above to continue where it left off.",
+            OperationOutcome.Cancelled => "Install cancelled.",
+            _ => $"Install failed: {result.Error?.Message} (press Log at the bottom right for details)",
+        };
+    }
+
+    private static readonly TimeSpan[] NetworkRetryDelays =
+    [
+        TimeSpan.FromSeconds(30),
+        TimeSpan.FromSeconds(60),
+        TimeSpan.FromSeconds(120),
+    ];
+
+    /// <summary>
+    /// Full install that survives a dropped connection (e.g. switching VPN servers): waits,
+    /// then resumes from the progress FullInstallCoreAsync saved. The global Cancel button
+    /// stops the wait.
+    /// </summary>
+    private async Task InstallWithRetryAsync(
+        IServiceProvider sp,
+        Models.CliProfile p,
+        bool resume,
+        System.Threading.CancellationToken ct
+    )
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await FullInstallCoreAsync(sp, p, resume, ct);
+                return;
+            }
+            catch (Exception e)
+                when (AutoRetryNetworkErrors
+                    && attempt < NetworkRetryDelays.Length
+                    && !ct.IsCancellationRequested
+                    && NetworkErrors.IsTransient(e)
+                    && File.Exists(Stalker.Gamma.Models.ResumeState.GetPath(p.Gamma))
+                )
+            {
+                var delay = NetworkRetryDelays[attempt];
+                _log.Append($"Network problem: {e.Message}");
+                _log.Append(
+                    $"Retrying in {delay.TotalSeconds:0}s (attempt {attempt + 1} of {NetworkRetryDelays.Length}); already-finished downloads are kept. Press Cancel to stop."
+                );
+                await Task.Delay(delay, ct);
+                resume = true;
+            }
+        }
     }
 
     private async Task FullInstallCoreAsync(
@@ -295,9 +387,11 @@ public partial class InstallViewModel : ViewModelBase
             ? sp.GetRequiredService<OfflineGammaInstaller>()
             : sp.GetRequiredService<IGammaInstaller>();
         var settings = sp.GetRequiredService<Stalker.Gamma.Models.StalkerGammaSettings>();
-        var resumeState = await _resume.LoadAsync(resume, p.Gamma, ResumeService.FullInstallCommand, ct);
+        // Snapshot: resume.txt must land where this run started, whatever happens to the profile.
+        var gamma = p.Gamma;
+        var resumeState = await _resume.LoadAsync(resume, gamma, ResumeService.FullInstallCommand, ct);
         var args = GammaInstallerArgs
-            .Create(p.Anomaly, p.Gamma, p.Cache)
+            .Create(p.Anomaly, gamma, p.Cache)
             .WithCancellationToken(ct)
             .WithDownloadGithubArchives(!SkipGithubDownloads)
             .WithSkipExtractOnHashMatch(SkipExtractOnHashMatch)
@@ -320,10 +414,10 @@ public partial class InstallViewModel : ViewModelBase
         catch
         {
             // Leave resume.txt so the next run can continue instead of re-downloading 40 GB.
-            _resume.Write(resumeState, p.Gamma);
+            _resume.Write(resumeState, gamma);
             throw;
         }
-        _resume.Delete(p.Gamma);
+        _resume.Delete(gamma);
     }
 
     private Models.CliProfile CreateDefaultProfile()
@@ -359,7 +453,17 @@ public partial class InstallViewModel : ViewModelBase
         Models.CliProfile p
     )
     {
-        var steam = _steamLocator.Locate();
+        Services.Steam.SteamInstallation? steam;
+        Services.Steam.CompatTool? tool;
+        try
+        {
+            steam = _steamLocator.Locate();
+            tool = steam is null ? null : _compatToolCatalog.PickBest(_compatToolCatalog.Scan(steam.Root));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, $"could not read the Steam folder: {e.Message}");
+        }
         if (steam is null)
         {
             return (null, "native Steam installation not found.");
@@ -369,7 +473,6 @@ public partial class InstallViewModel : ViewModelBase
         {
             return (null, "protontricks not found (sudo pacman -S protontricks).");
         }
-        var tool = _compatToolCatalog.PickBest(_compatToolCatalog.Scan(steam.Root));
         if (tool is null)
         {
             return (null, "no Proton found in compatibilitytools.d (install proton-cachyos or GE-Proton).");
@@ -587,6 +690,7 @@ public partial class InstallViewModel : ViewModelBase
     private readonly OperationRunner _runner;
     private readonly ResumeService _resume;
     private bool _resumeIsFullInstall;
+    private bool _resumeIsOneClick;
     private readonly SettingsService _settings;
     private readonly AnomalyService _anomalyService;
     private readonly LogService _log;

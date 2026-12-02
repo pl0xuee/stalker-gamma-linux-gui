@@ -57,15 +57,17 @@ public class SteamIntegrationService(
     )
     {
         SteamShortcut shortcut = null!;
-        await Step(0, () => steamProcess.ShutdownAsync(ct), report);
+        // If we're about to kill Steam, any failure or cancel before step 2 must bring it back.
+        var wasRunning = steamProcess.AnyRunning();
         try
         {
+            await Step(0, () => steamProcess.ShutdownAsync(ct), report);
             await WriteShortcutAsync();
         }
-        catch
+        catch when (wasRunning)
         {
-            // Steam is down and nothing downstream will bring it back; don't leave the user
-            // with no Steam. Best effort — the original failure is what matters.
+            // Steam is down (or half-down) and nothing downstream will bring it back; don't
+            // leave the user with no Steam. Best effort — the original failure is what matters.
             try
             {
                 await steamProcess.StartAndWaitAsync(CancellationToken.None);

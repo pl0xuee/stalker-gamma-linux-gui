@@ -157,19 +157,30 @@ public partial class ModsViewModel : ViewModelBase
         {
             return;
         }
+        // Snapshot before waiting on the lock: a Refresh may clear Mods while this save is
+        // queued, and writing that half-loaded list would wipe modlist.txt.
+        var mods = Mods.Select(m => m.Raw is not null
+            ? new ModListRecord { Name = m.Name, Status = ModStatus.Passthrough, Raw = m.Raw }
+            : new ModListRecord
+            {
+                Name = m.Name,
+                Status = m.Enabled ? ModStatus.Enabled : ModStatus.Disabled,
+            }).ToList();
+        var path = ModListPath(p.Gamma, p.Mo2Profile);
+        if (mods.Count == 0)
+        {
+            return;
+        }
         // Serialize writes: rapid checkbox toggling must not overlap writes to modlist.txt,
         // and IO failures must surface instead of vanishing as unobserved task exceptions.
         await _saveLock.WaitAsync();
         try
         {
-            var mods = Mods.Select(m => m.Raw is not null
-                ? new ModListRecord { Name = m.Name, Status = ModStatus.Passthrough, Raw = m.Raw }
-                : new ModListRecord
-                {
-                    Name = m.Name,
-                    Status = m.Enabled ? ModStatus.Enabled : ModStatus.Disabled,
-                }).ToList();
-            await ModListUtility.SaveModListAsync(ModListPath(p.Gamma, p.Mo2Profile), mods);
+            if (_loading)
+            {
+                return;
+            }
+            await ModListUtility.SaveModListAsync(path, mods);
             StatusText = $"{CountsText()} — saved";
         }
         catch (Exception e)

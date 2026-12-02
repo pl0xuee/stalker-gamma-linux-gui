@@ -12,14 +12,23 @@ namespace StalkerGamma.Gui.Services.Steam;
 /// </summary>
 public class SteamProcessService(LogService log)
 {
-    public bool IsRunning() => Run("pgrep", "-f steamwebhelper").ExitCode == 0;
+    // Exact process-name matches (-x): a substring/cmdline match also hits steamcmd,
+    // steamtinkerlaunch, Steam ROM Manager or `tail -f steamwebhelper.log`, and the SIGKILL
+    // fallback would take those down too.
+    public bool IsRunning() => Run("pgrep", "-x steamwebhelper").ExitCode == 0;
 
     /// <summary>
     /// The main client alone counts too: a Steam that is updating or whose webhelper crashed
     /// is still alive and will overwrite shortcuts.vdf/config.vdf when it saves or exits.
     /// </summary>
-    private static bool AnyRunning() =>
-        Run("pgrep", "-f steamwebhelper").ExitCode == 0 || Run("pgrep", "-x steam").ExitCode == 0;
+    public bool AnyRunning() =>
+        Run("pgrep", "-x steamwebhelper").ExitCode == 0 || Run("pgrep", "-x steam").ExitCode == 0;
+
+    private static void KillSteam(string signalArgs)
+    {
+        Run("pkill", $"{signalArgs}-x steam");
+        Run("pkill", $"{signalArgs}-x steamwebhelper");
+    }
 
     public async Task ShutdownAsync(CancellationToken ct = default)
     {
@@ -29,7 +38,7 @@ public class SteamProcessService(LogService log)
             return;
         }
         log.Append("Shutting down Steam…");
-        Run("pkill", "steam");
+        KillSteam("");
         for (var i = 0; i < 15; i++)
         {
             await Task.Delay(1000, ct);
@@ -40,7 +49,7 @@ public class SteamProcessService(LogService log)
             }
         }
         log.Append("Steam still running, escalating to SIGKILL");
-        Run("pkill", "-9 steam");
+        KillSteam("-9 ");
         await Task.Delay(2000, ct);
         if (AnyRunning())
         {
