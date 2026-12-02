@@ -7,7 +7,7 @@ An all-in-one Linux desktop app (Avalonia, .NET 10) to download, install, update
 
 Features:
 - Full install of Anomaly + GAMMA (engine vendored from
-  [FaithBeam/stalker-gamma-cli](https://github.com/FaithBeam/stalker-gamma-cli) 1.40.0, see `VENDORED.md`)
+  [FaithBeam/stalker-gamma-cli](https://github.com/FaithBeam/stalker-gamma-cli) 1.47.0, see `VENDORED.md`)
 - Resume a failed install or update, fast incremental updates, optional Anomaly mirror
 - Update check/apply, MO2 mod enable/disable/delete, MO2 profile management
 - Config profiles shared with the upstream CLI (`~/.config/stalker-gamma/settings.json`)
@@ -18,9 +18,13 @@ Features:
 
 ## Build
 
+Needs the .NET 10 SDK, plus `gcc`, `g++` and `make`: `setup-deps.sh` builds the 7-Zip library
+(`7z.so`) from source, since 7-Zip only publishes the `7zz` executable for Linux. At runtime
+nothing extra is needed (no `unzip`/`tar`/`7z` on your PATH).
+
 ```sh
 dotnet build                                   # debug build
-scripts/setup-deps.sh src/StalkerGamma.Gui/bin/Debug/net10.0   # fetch 7zz/libcurl-impersonate/cacert
+scripts/setup-deps.sh src/StalkerGamma.Gui/bin/Debug/net10.0   # fetch libcurl-impersonate/cacert, build 7z.so
 dotnet run --project src/StalkerGamma.Gui
 ```
 

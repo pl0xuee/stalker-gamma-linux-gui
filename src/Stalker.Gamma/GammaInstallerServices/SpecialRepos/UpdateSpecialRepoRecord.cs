@@ -35,7 +35,27 @@ public class UpdateSpecialRepoRecord(ISpecialRepo specialRepo, IReadOnlySet<stri
     /// The file the sha of the commit that was last extracted from a special repo is written to
     /// </summary>
     public static string GetAppliedCommitPath(IDownloadableRecord specialRepo) =>
-        Path.ChangeExtension(specialRepo.DownloadPath, ".applied-commit");
+        GetAppliedCommitPath(specialRepo.DownloadPath);
+
+    /// <param name="repoPath">The special repo's bare git repo in the downloads folder</param>
+    public static string GetAppliedCommitPath(string repoPath) =>
+        Path.ChangeExtension(repoPath, ".applied-commit");
+
+    /// <summary>
+    /// The commit whose files are installed: the one update apply last extracted, or else the
+    /// one the configured branch is at, which is what full-install extracted
+    /// </summary>
+    /// <exception cref="GitUtilityException">The branch isn't in the repo</exception>
+    public static string GetInstalledCommit(string repoPath, string branch)
+    {
+        var appliedCommitPath = GetAppliedCommitPath(repoPath);
+        var appliedCommit = File.Exists(appliedCommitPath)
+            ? File.ReadAllText(appliedCommitPath).Trim()
+            : null;
+        return string.IsNullOrWhiteSpace(appliedCommit)
+            ? GitService.GetCommitSha(repoPath, branch)
+            : appliedCommit;
+    }
 
     public async Task DownloadAsync(CancellationToken cancellationToken)
     {

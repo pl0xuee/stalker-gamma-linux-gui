@@ -3,6 +3,30 @@
 All notable changes to this project are documented here. The release workflow publishes the
 matching version's section as the GitHub release notes, so keep the headings as `## vX.Y.Z`.
 
+## Unreleased
+
+### Changed
+- **Engine updated to stalker-gamma-cli 1.47.0** (from 1.40.0). What that brings:
+  - **Stalled downloads fail instead of hanging forever.** A ModDB/curl request that can't connect
+    within 30 s, or receives nothing for 60 s, now fails, so a dead mirror can't freeze an install.
+  - **Every broken addon is retried.** Addons that fail are retried after the rest finish, and the
+    error lists every addon that still failed (instead of stopping at the first one). Each failure
+    is logged as a warning as it happens.
+  - **Archives are extracted in-process with the 7-Zip library.** `unzip` and `tar` are no longer
+    needed and are no longer part of the startup dependency check; the AppImage bundles `7z.so`
+    instead of the `7zz` executable.
+  - **Fixed addons whose files contain `~`** failing to extract, plus several install and cancel
+    fixes (cancelling no longer leaves a half-copied addon behind as "done").
+  - **Reinstalling Anomaly over GAMMA keeps GAMMA's files.** "Install Anomaly" now puts back the
+    GAMMA files (e.g. its executables) that Anomaly's archive overwrites.
+  - **Update check follows your profile's repo URLs and branches**, compares against the commit
+    that was actually installed, and skips (with a log line) a repo it can't reach instead of
+    reporting a bogus update.
+  - Downloads are hardened (hash checks, disk-space check, resumable mirror downloads); the
+    progress count no longer lags one addon behind.
+- Building from source now needs `gcc`, `g++` and `make` (`scripts/setup-deps.sh` compiles
+  `7z.so`, as upstream does).
+
 ## v0.1.9
 
 v0.1.8 was tagged but its release build failed on a CI checksum pin (not an app problem), so it was

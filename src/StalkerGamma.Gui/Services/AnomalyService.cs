@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using Stalker.Gamma.GammaInstallerServices;
 using Stalker.Gamma.Utilities;
 
 namespace StalkerGamma.Gui.Services;
@@ -89,49 +90,28 @@ public class AnomalyService
         return new AnomalyCheckResult(ok, corrupt, missing);
     }
 
-    public bool PurgeShaderCache(string anomaly)
-    {
-        var shadersDir = Path.Join(anomaly, "appdata", "shaders_cache");
-        if (!Directory.Exists(shadersDir))
-        {
-            return false;
-        }
-        DirUtils.NormalizePermissions(shadersDir);
-        Directory.Delete(shadersDir, true);
-        return true;
-    }
+    /// <summary>Delegates to the engine's ShaderCache (upstream's purge-shader-cache).</summary>
+    public bool PurgeShaderCache(string anomaly) => ShaderCache.Delete(anomaly);
 
+    /// <summary>
+    /// Delegates to the engine's ReshadeFiles (upstream's delete-reshade): keeps going past a file
+    /// that can't be deleted, then throws listing what's left, e.g. because the game has it open.
+    /// </summary>
     public List<string> DeleteReshade(string anomaly)
     {
-        var deleted = new List<string>();
         var binDir = Path.Join(anomaly, "bin");
-        List<string> reshadeFiles =
-        [
-            "d3d9.dll",
-            "dxgi.dll",
-            "dxgi.log",
-            "G.A.M.M.A.Reshade.ini",
-            "ReShade.ini",
-            "ReShade.log",
-        ];
         if (!Directory.Exists(binDir))
         {
-            return deleted;
+            return [];
         }
-        foreach (
-            var fi in new DirectoryInfo(binDir)
-                .EnumerateFiles()
-                .Where(x => reshadeFiles.Contains(x.Name, StringComparer.OrdinalIgnoreCase))
-        )
+        var result = ReshadeFiles.Delete(binDir);
+        var deleted = result.Deleted.Select(x => Path.GetFileName(x)).ToList();
+        if (result.Failed.Count > 0)
         {
-            fi.Delete();
-            deleted.Add(fi.Name);
-        }
-        var reshadeShadersDir = Path.Join(binDir, "reshade-shaders");
-        if (Directory.Exists(reshadeShadersDir))
-        {
-            Directory.Delete(reshadeShadersDir, true);
-            deleted.Add("reshade-shaders/");
+            throw new IOException(
+                (deleted.Count > 0 ? $"deleted {string.Join(", ", deleted)}, but " : "")
+                    + $"couldn't delete {string.Join(", ", result.Failed.Select(x => $"{Path.GetFileName(x.Path)} ({x.Error.Message})"))}. Close the game and Mod Organizer, then try again."
+            );
         }
         return deleted;
     }

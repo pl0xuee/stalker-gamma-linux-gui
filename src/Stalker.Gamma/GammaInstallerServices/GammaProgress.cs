@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.Serialization;
 
 namespace Stalker.Gamma.GammaInstallerServices;
@@ -6,7 +7,7 @@ public interface IGammaProgress
 {
     int TotalMods { get; set; }
     event EventHandler<GammaProgress.GammaInstallProgressEventArgs>? ProgressChanged;
-    event EventHandler<GammaProgress.GammaInstallDebugProgressEventArgs>? DebugProgressChanged;
+    event EventHandler<GammaProgress.GammaInstallWarningEventArgs>? Warning;
 }
 
 public static class GammaProgressExtensions
@@ -47,10 +48,28 @@ public static class GammaProgressExtensions
 public class GammaProgress : IGammaProgress
 {
     private int _completedMods;
+    private readonly ConcurrentDictionary<string, GammaInstallProgressEventArgs> _lastProgress =
+        new();
+    private GammaInstallProgressEventArgs? _latestProgress;
 
     public int TotalMods { get; set; }
 
-    internal void IncrementCompletedMods() => Interlocked.Increment(ref _completedMods);
+    /// <summary>
+    /// Counts a record as complete and raises its last progress event again with the new count.
+    /// Its own events are raised before it's counted, so otherwise the count it completes would
+    /// only show with the next event, and the last record's never would.
+    /// </summary>
+    /// <param name="name">The record's name, as its progress events have it. A record that raised
+    /// none, e.g. one skipped on resume, raises the latest event of any record again instead.</param>
+    internal void IncrementCompletedMods(string name)
+    {
+        Interlocked.Increment(ref _completedMods);
+        if ((_lastProgress.TryGetValue(name, out var last) ? last : _latestProgress) is { } e)
+        {
+            // a copy, since whoever got the original may change its counts
+            OnProgressChanged((GammaInstallProgressEventArgs)e.Copy());
+        }
+    }
 
     // Public so long-lived hosts (the GUI) can re-baseline between operations; the CLI
     // is one process per command and never needed this.
@@ -58,24 +77,32 @@ public class GammaProgress : IGammaProgress
     {
         _completedMods = 0;
         TotalMods = 0;
+        _lastProgress.Clear();
+        _latestProgress = null;
     }
 
     public event EventHandler<GammaInstallProgressEventArgs>? ProgressChanged;
-    public event EventHandler<GammaInstallDebugProgressEventArgs>? DebugProgressChanged;
+    public event EventHandler<GammaInstallWarningEventArgs>? Warning;
 
-    internal void OnDebugProgressChanged(GammaInstallDebugProgressEventArgs e) =>
-        DebugProgressChanged?.Invoke(this, e);
+    internal void OnWarning(GammaInstallWarningEventArgs e) => Warning?.Invoke(this, e);
 
     internal void OnProgressChanged(GammaInstallProgressEventArgs e)
     {
+        _lastProgress[e.Name] = e;
+        _latestProgress = e;
         e.Complete = _completedMods;
         e.Total = TotalMods;
         ProgressChanged?.Invoke(this, e);
     }
 
-    public class GammaInstallDebugProgressEventArgs
+    /// <summary>
+    /// Something went wrong that the install recovered from or will retry, e.g. an addon that
+    /// failed and is retried after the rest of the addons finish.
+    /// </summary>
+    public class GammaInstallWarningEventArgs : EventArgs
     {
-        public string? Text { get; set; }
+        public required string Message { get; init; }
+        public Exception? Exception { get; init; }
     }
 
     public class GammaInstallProgressEventArgs
@@ -106,6 +133,8 @@ public class GammaProgress : IGammaProgress
         public required string ExtractPath { get; init; }
         public int Complete { get; set; }
         public int Total { get; set; }
+
+        internal object Copy() => MemberwiseClone();
 
         public bool Equals(GammaInstallProgressEventArgs? other)
         {

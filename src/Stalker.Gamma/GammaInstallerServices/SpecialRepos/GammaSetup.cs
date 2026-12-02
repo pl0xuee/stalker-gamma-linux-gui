@@ -11,7 +11,7 @@ public class GammaSetupRepo(
     string gammaDir,
     string url,
     string branch,
-    GitService gitService
+    SpecialRepoDownloader specialRepoDownloader
 ) : IGammaSetupRepo
 {
     public string Branch { get; } = branch;
@@ -23,31 +23,20 @@ public class GammaSetupRepo(
     private string GammaModsDir => Path.Join(gammaDir, "mods");
     private readonly GammaProgress _gammaProgress = gammaProgress;
 
-    public virtual Task DownloadAsync(CancellationToken cancellationToken = default)
+    public virtual async Task DownloadAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            if (Directory.Exists(DownloadPath))
-            {
-                gitService.FetchGitRepo(
-                    DownloadPath,
-                    ct: cancellationToken,
-                    onProgress: pct => OnProgress(GammaProgressType.Download, pct)
-                );
-            }
-            else
-            {
-                gitService.CloneGitRepo(
-                    DownloadPath,
-                    Url,
-                    onProgress: pct => OnProgress(GammaProgressType.Download, pct),
-                    ct: cancellationToken,
-                    bare: true
-                );
-            }
+            await specialRepoDownloader.DownloadAsync(
+                Name,
+                DownloadPath,
+                Url,
+                OnProgress,
+                cancellationToken
+            );
             Downloaded = true;
         }
-        catch (Exception e)
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             throw new SpecialRepoException(
                 $"""
@@ -61,7 +50,6 @@ public class GammaSetupRepo(
                 e
             );
         }
-        return Task.CompletedTask;
     }
 
     public async Task ExpandFilesAsync(
@@ -80,7 +68,7 @@ public class GammaSetupRepo(
                 onProgress: pct => OnProgress(GammaProgressType.Extract, pct)
             );
         }
-        catch (Exception e)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             throw new SpecialRepoException(
                 $"""
@@ -130,7 +118,7 @@ public class GammaSetupRepo(
             Directory.Delete(TempDir, true);
         }
 
-        _gammaProgress.IncrementCompletedMods();
+        _gammaProgress.IncrementCompletedMods(Name);
         return Task.CompletedTask;
     }
 

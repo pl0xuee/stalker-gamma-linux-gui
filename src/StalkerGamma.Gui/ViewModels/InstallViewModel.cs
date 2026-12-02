@@ -303,6 +303,7 @@ public partial class InstallViewModel : ViewModelBase
             .WithSkipExtractOnHashMatch(SkipExtractOnHashMatch)
             .WithMo2Profile(p.Mo2Profile)
             .WithMinimal(Minimal)
+            .WithOffline(Offline)
             .WithModPackMakerPath(NullIfEmpty(ModPackMakerPath))
             .WithModListPath(NullIfEmpty(ModListPath))
             .WithPreserveUserLtx(PreserveUserSettings)
@@ -421,10 +422,26 @@ public partial class InstallViewModel : ViewModelBase
                     UseAnomalyMirror;
                 var factory = sp.GetRequiredService<IDownloadableRecordFactory>();
                 var progress = sp.GetRequiredService<GammaProgress>();
-                var anomalyInstaller = (AnomalyInstaller)factory.CreateAnomalyRecord(p.Cache, p.Anomaly);
+                var anomalyInstaller = factory.CreateAnomalyRecord(p.Cache, p.Anomaly);
                 progress.TotalMods = 1;
                 await anomalyInstaller.DownloadAsync(ct);
                 await anomalyInstaller.ExtractAsync(ct);
+                // Mirror of the CLI's AnomalyInstallCmd.RestoreGammaFilesAsync: Anomaly's archive
+                // overwrites files GAMMA replaces (e.g. its executables); put GAMMA's back.
+                var restored = await Stalker.Gamma.GammaInstallerServices.SpecialRepos.StalkerGammaRepo
+                    .RestoreAnomalyPatchesAsync(
+                        p.Gamma,
+                        p.Anomaly,
+                        p.StalkerGammaRepoBranch,
+                        anomalyInstaller.ExtractedFiles,
+                        ct
+                    );
+                if (restored is { Count: > 0 })
+                {
+                    _log.Append(
+                        $"Put back {restored.Count} of GAMMA's files that Anomaly's archive replaced: {string.Join(", ", restored)}"
+                    );
+                }
             }
         );
     }

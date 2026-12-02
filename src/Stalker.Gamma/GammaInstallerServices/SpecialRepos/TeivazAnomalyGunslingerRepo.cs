@@ -11,7 +11,7 @@ public class TeivazAnomalyGunslingerRepo(
     string gammaDir,
     string url,
     string branch,
-    GitService gitService
+    SpecialRepoDownloader specialRepoDownloader
 ) : ITeivazAnomalyGunslingerRepo
 {
     public string Name { get; } = "teivaz_anomaly_gunslinger";
@@ -28,32 +28,20 @@ public class TeivazAnomalyGunslingerRepo(
 
     private string ExtractPath => Path.Join(GammaModsDir, ModsDirName, "gamedata");
 
-    public virtual Task DownloadAsync(CancellationToken cancellationToken = default)
+    public virtual async Task DownloadAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            if (Directory.Exists(DownloadPath))
-            {
-                gitService.FetchGitRepo(
-                    DownloadPath,
-                    ct: cancellationToken,
-                    onProgress: pct => OnProgress(GammaProgressType.Download, pct)
-                );
-            }
-            else
-            {
-                gitService.CloneGitRepo(
-                    DownloadPath,
-                    Url,
-                    onProgress: pct => OnProgress(GammaProgressType.Download, pct),
-                    ct: cancellationToken,
-                    bare: true
-                );
-            }
-
+            await specialRepoDownloader.DownloadAsync(
+                Name,
+                DownloadPath,
+                Url,
+                OnProgress,
+                cancellationToken
+            );
             Downloaded = true;
         }
-        catch (Exception e)
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             throw new SpecialRepoException(
                 $"""
@@ -67,7 +55,6 @@ public class TeivazAnomalyGunslingerRepo(
                 e
             );
         }
-        return Task.CompletedTask;
     }
 
     public async Task ExpandFilesAsync(
@@ -86,7 +73,7 @@ public class TeivazAnomalyGunslingerRepo(
                 onProgress: pct => OnProgress(GammaProgressType.Extract, pct)
             );
         }
-        catch (Exception e)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             throw new SpecialRepoException(
                 $"""
@@ -139,7 +126,7 @@ public class TeivazAnomalyGunslingerRepo(
             DirUtils.NormalizePermissions(TempDir);
             Directory.Delete(TempDir, true);
         }
-        _gammaProgress.IncrementCompletedMods();
+        _gammaProgress.IncrementCompletedMods(Name);
         return Task.CompletedTask;
     }
 

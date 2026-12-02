@@ -1,3 +1,4 @@
+using System;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -11,14 +12,16 @@ namespace StalkerGamma.Gui.Services;
 /// </summary>
 public class GetRemoteGitRepoCommit(IHttpClientFactory hcf)
 {
+    /// <param name="branch">The branch or commit sha to get the latest commit of</param>
     public async Task<string?> ExecuteAsync(
         string owner,
         string repo,
+        string branch,
         CancellationToken cancellationToken = default
     )
     {
         var json = await _httpClient.GetStringAsync(
-            $"https://api.github.com/repos/{owner}/{repo}/commits?per_page=1",
+            $"https://api.github.com/repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(repo)}/commits?per_page=1&sha={Uri.EscapeDataString(branch)}",
             cancellationToken
         );
         using var doc = JsonDocument.Parse(json);

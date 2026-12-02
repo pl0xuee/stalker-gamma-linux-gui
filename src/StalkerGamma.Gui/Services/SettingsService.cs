@@ -44,5 +44,8 @@ public class SettingsService(StalkerGammaSettings stalkerGammaSettings)
             : Settings.StalkerGammaServerUrl.Trim();
         // Opt-in per run (see InstallViewModel); never let it leak from a previous operation.
         stalkerGammaSettings.UseAnomalyMirror = false;
+        // Upstream's git repo mirror is opt-in (--use-git-repo-mirror, off by default); the GUI
+        // doesn't expose it, so keep the CLI default.
+        stalkerGammaSettings.UseGitRepoMirror = false;
     }
 }

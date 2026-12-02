@@ -57,12 +57,16 @@ public class ModDbRecord(
                     Url,
                     DownloadPath,
                     p => OnProgress(GammaProgressType.Download, p.Percent, p),
+                    expectedMd5: Md5,
                     cancellationToken: cancellationToken
                 );
                 Downloaded = true;
             }
         }
-        catch (Exception e) when (e is not CloudflareChallengeException)
+        catch (Exception e)
+            when (e is not CloudflareChallengeException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             throw new ModDbRecordException(
                 $"""
@@ -83,7 +87,7 @@ public class ModDbRecord(
             if (Directory.Exists(ExtractPath))
             {
                 DirUtils.NormalizePermissions(ExtractPath);
-                DirUtils.RecursivelyDeleteDirectory(ExtractPath, doNotMatch: []);
+                Directory.Delete(ExtractPath, true);
             }
 
             Directory.CreateDirectory(ExtractPath);
@@ -101,7 +105,7 @@ public class ModDbRecord(
 
             WriteAddonMetaIni.Write(ExtractPath, ArchiveName, NiceUrl);
         }
-        catch (Exception e)
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ModDbRecordException(
                 $"""

@@ -1,18 +1,21 @@
 using System;
 using System.IO;
-using Stalker.Gamma.Models;
+using LibSevenZip;
 
 namespace StalkerGamma.Gui.Services;
 
 /// <summary>
 /// Vendored from stalker-gamma-cli/Services/SetupUtilitiesService.cs: points the engine at the
-/// bundled binaries next to the executable (resources/7zz).
+/// bundled 7-Zip library next to the executable (resources/7z.so).
 /// </summary>
-public class SetupUtilitiesService(StalkerGammaSettings settings)
+public class SetupUtilitiesService
 {
     public void Setup()
     {
-        settings.PathTo7Z = Path.Join(ResourcesPath, OperatingSystem.IsWindows() ? "7zz.exe" : "7zz");
+        SevenZipLibrary.LibraryPath = Path.Join(
+            ResourcesPath,
+            OperatingSystem.IsWindows() ? "7z.dll" : "7z.so"
+        );
     }
 
     private static readonly string ResourcesPath = Path.Join(
