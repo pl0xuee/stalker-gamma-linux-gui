@@ -34,7 +34,12 @@ public partial class GitService
         try
         {
             using var repo = new Repository(pathToRepo);
-            var remote = repo.Network.Remotes["origin"] ?? repo.Network.Remotes["Grokitach"];
+            var remote =
+                repo.Network.Remotes["origin"]
+                ?? repo.Network.Remotes["Grokitach"]
+                ?? throw new InvalidOperationException(
+                    "The repo has neither an origin nor a Grokitach remote to fetch from"
+                );
             var options = new FetchOptions
             {
                 OnTransferProgress = progress =>
@@ -60,7 +65,7 @@ public partial class GitService
                 "Fetch updates"
             );
         }
-        catch (Exception e)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             throw new GitUtilityException(
                 $"""
@@ -109,7 +114,7 @@ public partial class GitService
             using var repo = new Repository(outputDir);
             repo.Config.Set("core.longpaths", true);
         }
-        catch (Exception e)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             throw new GitUtilityException(
                 $"""
@@ -171,7 +176,7 @@ public partial class GitService
             }
             await Task.Run(() => ExtractBlobs(pathToRepo, outputDir, blobs, onProgress, ct), ct);
         }
-        catch (Exception e)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             throw new GitUtilityException(
                 $"""
@@ -216,6 +221,55 @@ public partial class GitService
             );
         }
     }
+
+    /// <summary>
+    /// The sha of the commit a branch or tag is at in the repo at <paramref name="url"/>,
+    /// like <c>git ls-remote</c>, or null if it has neither. A full commit sha is returned as
+    /// is, because it never moves.
+    /// </summary>
+    /// <param name="url">A url or path git can fetch from</param>
+    /// <param name="branch">The branch, tag or full commit sha</param>
+    public static string? GetRemoteCommitSha(string url, string branch)
+    {
+        try
+        {
+            var refs = Repository
+                .ListRemoteReferences(url)
+                .Where(x => x.TargetIdentifier is not null)
+                .ToDictionary(x => x.CanonicalName, x => x.TargetIdentifier);
+            // an annotated tag points at a tag object, and its ^{} entry at the tagged commit
+            foreach (
+                var name in new[]
+                {
+                    $"refs/heads/{branch}",
+                    $"refs/tags/{branch}^{{}}",
+                    $"refs/tags/{branch}",
+                }
+            )
+            {
+                if (refs.TryGetValue(name, out var sha))
+                {
+                    return sha;
+                }
+            }
+            return IsFullSha(branch) ? branch.ToLowerInvariant() : null;
+        }
+        catch (Exception e)
+        {
+            throw new GitUtilityException(
+                $"""
+                Error listing remote references
+                Url: {url}
+                Branch: {branch}
+                Exception Message: {e.Message}
+                """,
+                e
+            );
+        }
+    }
+
+    private static bool IsFullSha(string value) =>
+        value.Length == 40 && value.All(char.IsAsciiHexDigit);
 
     /// <summary>
     /// The repo relative paths of the files that changed between two commits,
@@ -267,6 +321,64 @@ public partial class GitService
                 """,
                 e
             );
+        }
+    }
+
+    /// <summary>
+    /// The blob ids of the files under a folder in a commit, which are what <c>git hash-object</c>
+    /// prints for them, keyed by their path inside the folder with / separators, ignoring case
+    /// </summary>
+    /// <returns>The blob ids, empty when the folder isn't in the commit, or null when the commit isn't in the repo</returns>
+    public static Dictionary<string, string>? GetBlobIds(
+        string pathToRepo,
+        string sha,
+        string folder
+    )
+    {
+        try
+        {
+            using var repo = new Repository(pathToRepo);
+            if (repo.Lookup<Commit>(sha) is not { } commit)
+            {
+                return null;
+            }
+
+            var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (commit[folder]?.Target is Tree tree)
+            {
+                CollectBlobIds(tree, "", ids);
+            }
+            return ids;
+        }
+        catch (Exception e)
+        {
+            throw new GitUtilityException(
+                $"""
+                Error getting blob ids
+                Path to repo: {pathToRepo}
+                Sha: {sha}
+                Folder: {folder}
+                Exception Message: {e.Message}
+                """,
+                e
+            );
+        }
+    }
+
+    // TreeEntry.Path uses the OS's separator, so the path is built from the names instead
+    private static void CollectBlobIds(Tree tree, string prefix, Dictionary<string, string> ids)
+    {
+        foreach (var entry in tree)
+        {
+            switch (entry.Target)
+            {
+                case Blob blob:
+                    ids[prefix + entry.Name] = blob.Sha;
+                    break;
+                case Tree subTree:
+                    CollectBlobIds(subTree, $"{prefix}{entry.Name}/", ids);
+                    break;
+            }
         }
     }
 
@@ -374,8 +486,6 @@ public partial class GitService
             repo => repo.Dispose()
         );
     }
-
-    public static bool Ready => true;
 }
 
 public record GitTreeChanges(

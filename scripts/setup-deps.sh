@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetches the external binaries the Stalker.Gamma engine needs and places them
 # in the layout it expects (relative to the app executable):
-#   <target>/libcurl-impersonate.so   <target>/cacert.pem   <target>/resources/7zz
+#   <target>/libcurl-impersonate.so   <target>/cacert.pem   <target>/resources/7z.so
 #
 # Usage: scripts/setup-deps.sh <target-dir>
 # Idempotent: skips anything already present.
@@ -17,7 +17,8 @@ SEVENZIP_TAG="26.06"
 # asset changed under a fixed version tag (tampering or re-release) — investigate, don't
 # just bump the hash blindly.
 CURL_IMPERSONATE_SHA256="d5eb746c109be4d945cc5fcbe8a5c4940471041be4901439d50111cc3c83359d"
-SEVENZIP_SHA256="2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e"
+# 7-Zip source tarball; hash matches the digest GitHub publishes for the 26.06 release asset.
+SEVENZIP_SHA256="a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -54,15 +55,24 @@ else
     echo "==> cacert.pem present, skipping"
 fi
 
-if [[ ! -f "$TARGET/resources/7zz" ]]; then
-    echo "==> 7-Zip ${SEVENZIP_VERSION}"
-    curl -fLo "$WORK/7z.tar.xz" "https://github.com/ip7z/7zip/releases/download/${SEVENZIP_TAG}/7z${SEVENZIP_VERSION}-linux-x64.tar.xz"
-    verify_sha256 "$WORK/7z.tar.xz" "$SEVENZIP_SHA256"
-    tar -xf "$WORK/7z.tar.xz" -C "$WORK" 7zz
-    cp "$WORK/7zz" "$TARGET/resources/7zz"
-    chmod +x "$TARGET/resources/7zz"
+if [[ ! -f "$TARGET/resources/7z.so" ]]; then
+    # The engine extracts in-process through the 7-Zip library. 7-Zip only publishes the 7zz
+    # executable for Linux, so build 7z.so (all formats) from source, like upstream's
+    # build/linux/Makefile: plain C/C++ build (the asm-optimized one needs asmc/uasm), and no
+    # -Werror since newer gcc emits false-positive -Warray-bounds warnings in 7-Zip's sources.
+    echo "==> 7-Zip ${SEVENZIP_VERSION} (building 7z.so from source; needs gcc, g++, make)"
+    curl -fLo "$WORK/7z-src.tar.xz" "https://github.com/ip7z/7zip/releases/download/${SEVENZIP_TAG}/7z${SEVENZIP_VERSION}-src.tar.xz"
+    verify_sha256 "$WORK/7z-src.tar.xz" "$SEVENZIP_SHA256"
+    mkdir "$WORK/7zip"
+    tar -xf "$WORK/7z-src.tar.xz" -C "$WORK/7zip"
+    make -j"$(nproc)" -C "$WORK/7zip/CPP/7zip/Bundles/Format7zF" -f ../../cmpl_gcc.mak \
+        CFLAGS_WARN_WALL="-Wall -Wextra" >"$WORK/7zip-build.log" 2>&1 \
+        || { tail -n 50 "$WORK/7zip-build.log" >&2; echo "ERROR: building 7z.so failed" >&2; exit 1; }
+    cp "$WORK/7zip/CPP/7zip/Bundles/Format7zF/b/g/7z.so" "$TARGET/resources/7z.so"
 else
-    echo "==> resources/7zz present, skipping"
+    echo "==> resources/7z.so present, skipping"
 fi
+# Older builds bundled the 7zz executable; the engine no longer uses it.
+rm -f "$TARGET/resources/7zz"
 
 echo "Done: dependencies in $TARGET"

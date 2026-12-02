@@ -30,10 +30,15 @@ public class ModDbRecordGetMetadataGroup(
 
             await modDbRecord.ExtractAsync(cancellationToken);
         }
-        _gammaProgress.IncrementCompletedMods();
+        _gammaProgress.IncrementCompletedMods(Name);
     }
 
     public bool Downloaded => _modDbRecords.Any(x => x.Downloaded);
+
+    public bool ArchiveExists() => _modDbRecords.First().ArchiveExists();
+
+    public void DeleteArchive() => _modDbRecords.First().DeleteArchive();
+
     private readonly GammaProgress _gammaProgress = gammaProgress;
     private readonly IList<ModDbRecordGetMetadata> _modDbRecords = modDbRecords;
 }

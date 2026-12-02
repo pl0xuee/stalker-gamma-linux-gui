@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Stalker.Gamma.Extensions;
 using Stalker.Gamma.GammaInstallerServices.GammaInstaller;
+using Stalker.Gamma.GammaInstallerServices.SpecialRepos;
 using Stalker.Gamma.Models;
 using Stalker.Gamma.Services;
 using StalkerGamma.Gui.Services;
@@ -108,7 +109,6 @@ public partial class UpdatesViewModel : ViewModelBase
             async (sp, ct) =>
             {
                 var installer = sp.GetRequiredService<IGammaInstaller>();
-                var gitService = sp.GetRequiredService<GitService>();
                 var updateArgs = GammaInstallerArgs
                     .Create(p.Anomaly, p.Gamma, p.Cache)
                     .WithCancellationToken(ct)
@@ -116,11 +116,8 @@ public partial class UpdatesViewModel : ViewModelBase
                     .Build();
                 var diffed = await installer.DiffAddonRecordsAsync(updateArgs);
 
-                var localGitRepoDiffs = await GetLocalGitRepoDiffsAsync(gitService, p.Gamma, ct);
-                var diffs = diffed
-                    .LocalRecords.Diff(diffed.OnlineRecords)
-                    .Concat(localGitRepoDiffs)
-                    .ToList();
+                var localGitRepoDiffs = await GetLocalGitRepoDiffsAsync(p, ct);
+                var diffs = diffed.Diffs.Concat(localGitRepoDiffs).ToList();
 
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -216,59 +213,132 @@ public partial class UpdatesViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Mirror of the CLI's UpdateCmds.GetLocalGitRepoDiffs.</summary>
+    /// <summary>
+    /// Mirror of the CLI's UpdateCmds.GetLocalGitRepoDiffs: compares the commit each repo was last
+    /// installed at against its profile branch upstream.
+    /// </summary>
     private async Task<List<ModPackMakerRecordDiff>> GetLocalGitRepoDiffsAsync(
-        GitService gitService,
-        string gamma,
+        Models.CliProfile profile,
         System.Threading.CancellationToken cancellationToken
     )
     {
-        var gammaDownloadsPath = Path.Join(gamma, "downloads");
-        List<string> repos =
+        var gammaDownloadsPath = Path.Join(profile.Gamma, "downloads");
+        List<(string Name, string Url, string Branch)> repos =
         [
-            "gamma_setup",
-            "gamma_large_files_v2",
-            "Stalker_GAMMA",
-            "teivaz_anomaly_gunslinger",
+            ("gamma_setup", profile.GammaSetupRepoUrl, profile.GammaSetupRepoBranch),
+            ("gamma_large_files_v2", profile.GammaLargeFilesRepoUrl, profile.GammaLargeFilesRepoBranch),
+            ("Stalker_GAMMA", profile.StalkerGammaRepoUrl, profile.StalkerGammaRepoBranch),
+            (
+                "teivaz_anomaly_gunslinger",
+                profile.TeivazAnomalyGunslingerRepoUrl,
+                profile.TeivazAnomalyGunslingerRepoBranch
+            ),
         ];
-        const string repoOwner = "Grokitach";
         var localRepos = repos
-            .Select(x => new { Name = x, Path = Path.Join(gammaDownloadsPath, $"{x}.git") })
+            .Select(x => new
+            {
+                x.Name,
+                x.Branch,
+                DlLink = x.Url.TrimEnd('/'),
+                Path = Path.Join(gammaDownloadsPath, $"{x.Name}.git"),
+            })
             .Where(repoDir => Directory.Exists(repoDir.Path))
             .ToList();
-
-        var diffs = new List<ModPackMakerRecordDiff>();
-        foreach (var repoDir in localRepos)
+        var remoteShas = await Task.WhenAll(
+            localRepos.Select(repoDir =>
+                GetRemoteCommitAsync(repoDir.Name, repoDir.DlLink, repoDir.Branch, cancellationToken)
+            )
+        );
+        List<ModPackMakerRecord> localRecs = [];
+        List<ModPackMakerRecord> remoteRecs = [];
+        foreach (var (repoDir, remoteSha) in localRepos.Zip(remoteShas))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var localSha = gitService.GetLatestCommitHash(repoDir.Path);
-            var remoteSha =
-                await _getRemoteGitRepoCommit.ExecuteAsync(repoOwner, repoDir.Name, cancellationToken)
-                ?? "N/A";
-            if (!string.Equals(localSha, remoteSha, StringComparison.OrdinalIgnoreCase))
+            // a repo that couldn't be checked isn't reported as an update
+            if (remoteSha is null)
             {
-                diffs.Add(
-                    new ModPackMakerRecordDiff(
-                        DiffType.Modified,
-                        new ModPackMakerRecord
-                        {
-                            DlLink = $"https://github.com/{repoOwner}/{repoDir.Name}",
-                            AddonName = repoDir.Name,
-                            Md5ModDb = localSha,
-                            ZipName = localSha[..Math.Min(7, localSha.Length)],
-                        },
-                        new ModPackMakerRecord
-                        {
-                            DlLink = $"https://github.com/{repoOwner}/{repoDir.Name}",
-                            AddonName = repoDir.Name,
-                            Md5ModDb = remoteSha,
-                            ZipName = remoteSha[..Math.Min(7, remoteSha.Length)],
-                        }
-                    )
-                );
+                continue;
+            }
+            var installedSha = UpdateSpecialRepoRecord.GetInstalledCommit(repoDir.Path, repoDir.Branch);
+            localRecs.Add(RepoRecord(repoDir.Name, repoDir.DlLink, installedSha));
+            remoteRecs.Add(RepoRecord(repoDir.Name, repoDir.DlLink, remoteSha));
+        }
+        return localRecs.Diff(remoteRecs);
+    }
+
+    private static ModPackMakerRecord RepoRecord(string name, string url, string sha) =>
+        new()
+        {
+            DlLink = url,
+            AddonName = name,
+            Md5ModDb = sha,
+            ZipName = sha.Length > 7 ? sha[..7] : sha,
+        };
+
+    /// <summary>
+    /// The commit the repo's branch is at upstream, from GitHub's API for GitHub repos, or else
+    /// like <c>git ls-remote</c>. Null, with a log line, if neither can tell.
+    /// </summary>
+    private async Task<string?> GetRemoteCommitAsync(
+        string name,
+        string url,
+        string branch,
+        System.Threading.CancellationToken cancellationToken
+    )
+    {
+        List<string> errors = [];
+        if (TryGetGithubOwnerAndRepo(url, out var owner, out var repo))
+        {
+            try
+            {
+                if (await _getRemoteGitRepoCommit.ExecuteAsync(owner, repo, branch, cancellationToken) is { } sha)
+                {
+                    return sha;
+                }
+            }
+            // e.g. GitHub's rate limit for requests without a token
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+            {
+                errors.Add(e.Message);
             }
         }
-        return diffs;
+
+        try
+        {
+            if (await Task.Run(() => GitService.GetRemoteCommitSha(url, branch), cancellationToken) is { } sha)
+            {
+                return sha;
+            }
+            errors.Add($"it has no branch or tag named {branch}");
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            errors.Add(e.InnerException?.Message ?? e.Message);
+        }
+
+        _log.Append($"Unable to check {name} for updates from {url}: {string.Join("; ", errors)}");
+        return null;
+    }
+
+    private static bool TryGetGithubOwnerAndRepo(string url, out string owner, out string repo)
+    {
+        owner = repo = "";
+        if (
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 2)
+        {
+            return false;
+        }
+        owner = segments[0];
+        repo = segments[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase)
+            ? segments[1][..^4]
+            : segments[1];
+        return true;
     }
 
     private readonly OperationRunner _runner;

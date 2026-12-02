@@ -167,10 +167,6 @@ public partial class ModsViewModel : ViewModelBase
                 Status = m.Enabled ? ModStatus.Enabled : ModStatus.Disabled,
             }).ToList();
         var path = ModListPath(p.Gamma, p.Mo2Profile);
-        if (mods.Count == 0)
-        {
-            return;
-        }
         // Serialize writes: rapid checkbox toggling must not overlap writes to modlist.txt,
         // and IO failures must surface instead of vanishing as unobserved task exceptions.
         await _saveLock.WaitAsync();

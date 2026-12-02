@@ -285,7 +285,17 @@ public partial class InstallViewModel : ViewModelBase
         ModRows.Clear();
         _rowLookup.Clear();
         var gamma = p.Gamma;
-        _resume.ClearOneClick(gamma);
+        // Marked before the run: the engine writes resume.txt as it goes, so a closed window,
+        // crash or power cut still leaves both behind and Resume finishes with Steam setup.
+        // FullInstallCoreAsync clears it when the install phase succeeds.
+        if (setupSteam)
+        {
+            _resume.MarkOneClick(gamma);
+        }
+        else
+        {
+            _resume.ClearOneClick(gamma);
+        }
 
         CheckResultText = "";
         var result = await _runner.RunAsync(
@@ -309,12 +319,12 @@ public partial class InstallViewModel : ViewModelBase
                 }
             }
         );
-        // Written after the run (not before) so it only ever sits beside the resume.txt this
-        // run produced. Lets Resume finish the job, Steam included.
         var interrupted = result.Outcome != OperationOutcome.Succeeded && _resume.Find(gamma) is not null;
-        if (interrupted && steamCtx is not null)
+        if (!interrupted)
         {
-            _resume.MarkOneClick(gamma);
+            // Failed before any progress was saved: don't leave a marker that a later, unrelated
+            // resume.txt (e.g. from the CLI) would pick up.
+            _resume.ClearOneClick(gamma);
         }
         RefreshResume();
         CheckResultText = result.Outcome switch
@@ -360,7 +370,6 @@ public partial class InstallViewModel : ViewModelBase
                     && attempt < NetworkRetryDelays.Length
                     && !ct.IsCancellationRequested
                     && NetworkErrors.IsTransient(e)
-                    && File.Exists(Stalker.Gamma.Models.ResumeState.GetPath(p.Gamma))
                 )
             {
                 var delay = NetworkRetryDelays[attempt];
@@ -369,6 +378,8 @@ public partial class InstallViewModel : ViewModelBase
                     $"Retrying in {delay.TotalSeconds:0}s (attempt {attempt + 1} of {NetworkRetryDelays.Length}); already-finished downloads are kept. Press Cancel to stop."
                 );
                 await Task.Delay(delay, ct);
+                // Finished items count themselves again on the resumed pass.
+                sp.GetRequiredService<GammaProgress>().Reset();
                 resume = true;
             }
         }
@@ -397,6 +408,7 @@ public partial class InstallViewModel : ViewModelBase
             .WithSkipExtractOnHashMatch(SkipExtractOnHashMatch)
             .WithMo2Profile(p.Mo2Profile)
             .WithMinimal(Minimal)
+            .WithOffline(Offline)
             .WithModPackMakerPath(NullIfEmpty(ModPackMakerPath))
             .WithModListPath(NullIfEmpty(ModListPath))
             .WithPreserveUserLtx(PreserveUserSettings)
@@ -524,10 +536,26 @@ public partial class InstallViewModel : ViewModelBase
                     UseAnomalyMirror;
                 var factory = sp.GetRequiredService<IDownloadableRecordFactory>();
                 var progress = sp.GetRequiredService<GammaProgress>();
-                var anomalyInstaller = (AnomalyInstaller)factory.CreateAnomalyRecord(p.Cache, p.Anomaly);
+                var anomalyInstaller = factory.CreateAnomalyRecord(p.Cache, p.Anomaly);
                 progress.TotalMods = 1;
                 await anomalyInstaller.DownloadAsync(ct);
                 await anomalyInstaller.ExtractAsync(ct);
+                // Mirror of the CLI's AnomalyInstallCmd.RestoreGammaFilesAsync: Anomaly's archive
+                // overwrites files GAMMA replaces (e.g. its executables); put GAMMA's back.
+                var restored = await Stalker.Gamma.GammaInstallerServices.SpecialRepos.StalkerGammaRepo
+                    .RestoreAnomalyPatchesAsync(
+                        p.Gamma,
+                        p.Anomaly,
+                        p.StalkerGammaRepoBranch,
+                        anomalyInstaller.ExtractedFiles,
+                        ct
+                    );
+                if (restored is { Count: > 0 })
+                {
+                    _log.Append(
+                        $"Put back {restored.Count} of GAMMA's files that Anomaly's archive replaced: {string.Join(", ", restored)}"
+                    );
+                }
             }
         );
     }

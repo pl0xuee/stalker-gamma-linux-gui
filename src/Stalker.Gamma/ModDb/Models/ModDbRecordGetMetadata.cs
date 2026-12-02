@@ -54,12 +54,16 @@ public class ModDbRecordGetMetadata(
                     Url,
                     DownloadPath,
                     p => OnProgress(GammaProgressType.Download, p.Percent, p),
+                    expectedMd5: Md5,
                     cancellationToken: cancellationToken
                 );
                 Downloaded = true;
             }
         }
-        catch (Exception e) when (e is not CloudflareChallengeException)
+        catch (Exception e)
+            when (e is not CloudflareChallengeException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             throw new ModDbRecordException(
                 $"""
@@ -80,7 +84,7 @@ public class ModDbRecordGetMetadata(
             if (Directory.Exists(ExtractPath))
             {
                 DirUtils.NormalizePermissions(ExtractPath);
-                DirUtils.RecursivelyDeleteDirectory(ExtractPath, doNotMatch: []);
+                Directory.Delete(ExtractPath, true);
             }
 
             Directory.CreateDirectory(ExtractPath);
@@ -98,7 +102,7 @@ public class ModDbRecordGetMetadata(
 
             WriteAddonMetaIni.Write(ExtractPath, ArchiveName, NiceUrl);
         }
-        catch (Exception e)
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ModDbRecordException(
                 $"""
@@ -127,6 +131,17 @@ public class ModDbRecordGetMetadata(
     }
 
     public bool Downloaded { get; set; }
+
+    // until the metadata is retrieved the archive name is unknown and DownloadPath is the downloads folder itself
+    public bool ArchiveExists() => !string.IsNullOrEmpty(ArchiveName) && File.Exists(DownloadPath);
+
+    public void DeleteArchive()
+    {
+        if (ArchiveExists())
+        {
+            File.Delete(DownloadPath);
+        }
+    }
 
     private void OnProgress(
         GammaProgressType operation,

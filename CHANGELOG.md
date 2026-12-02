@@ -3,6 +3,72 @@
 All notable changes to this project are documented here. The release workflow publishes the
 matching version's section as the GitHub release notes, so keep the headings as `## vX.Y.Z`.
 
+## v0.2.0
+
+### Added
+- **Keeps going if your connection drops.** If a download fails because the connection dropped
+  (Wi-Fi blip, switching VPN servers), the install waits 30 s / 60 s / 120 s and picks up where it
+  left off instead of stopping. Untick "Keep going if my connection drops" on the Install page to
+  turn it off. Press Cancel to stop the wait.
+- **Resume finishes what one-click started.** Resuming an interrupted one-click install now ends
+  with the Steam setup too (before, it only finished the download). If a Steam requirement isn't
+  met at that point, the download still finishes and you're told to run setup from the Steam page.
+- Clear end-of-run message on the Install page ("All done! Open Steam and press Play…", or what to
+  do next if it stopped).
+
+### Changed
+- **Easier to find your way around.**
+  - The Install page leads with the one-click button; install location, advanced options and
+    tools are tucked into a collapsible section, and every option has a plain-language tooltip.
+  - The side menu follows the order you'll use it (Install, Steam, Updates, Mods, MO2 Profiles,
+    Settings) with a one-line hint under each.
+  - Settings, Mods and MO2 Profiles are locked (with a note saying why) while an install or update
+    runs, so edits can't clash with it.
+- A timeout during an install is now reported as a failure with the real error, instead of
+  looking like you pressed Cancel.
+- **Engine updated to stalker-gamma-cli 1.47.0** (from 1.40.0). What that brings:
+  - **Stalled downloads fail instead of hanging forever.** A ModDB/curl request that can't connect
+    within 30 s, or receives nothing for 60 s, now fails, so a dead mirror can't freeze an install.
+  - **Every broken addon is retried.** Addons that fail are retried after the rest finish, and the
+    error lists every addon that still failed (instead of stopping at the first one). Each failure
+    is logged as a warning as it happens.
+  - **Archives are extracted in-process with the 7-Zip library.** `unzip` and `tar` are no longer
+    needed and are no longer part of the startup dependency check; the AppImage bundles `7z.so`
+    instead of the `7zz` executable.
+  - **Fixed addons whose files contain `~`** failing to extract, plus several install and cancel
+    fixes (cancelling no longer leaves a half-copied addon behind as "done").
+  - **Reinstalling Anomaly over GAMMA keeps GAMMA's files.** "Install Anomaly" now puts back the
+    GAMMA files (e.g. its executables) that Anomaly's archive overwrites.
+  - **Update check follows your profile's repo URLs and branches**, compares against the commit
+    that was actually installed, and skips (with a log line) a repo it can't reach instead of
+    reporting a bogus update.
+  - Downloads are hardened (hash checks, disk-space check, resumable mirror downloads); the
+    progress count no longer lags one addon behind.
+- Building from source now needs `gcc`, `g++` and `make` (`scripts/setup-deps.sh` compiles
+  `7z.so` from 7-Zip 26.06, as upstream does).
+- Avalonia 12.2.1; CI actions updated to current releases (Node 24).
+
+### Fixed
+- Steam could be left shut down if the Steam setup failed or was cancelled while closing Steam.
+- Closing Steam no longer kills unrelated programs with "steam" in their name (e.g. steamcmd,
+  SteamTinkerLaunch); only `steam` and `steamwebhelper` are stopped.
+- Saving settings or Steam's config no longer replaces a symlinked file with a regular one or
+  resets its permissions.
+- Steam setup edits only the Proton mapping in `config.vdf`, never a same-numbered block elsewhere.
+- An empty `shortcuts.vdf` no longer blocks Steam setup; a stalled protontricks check retries
+  instead of aborting.
+- The app no longer crashes at startup on an unreadable `settings.json`, or when a Steam or Proton
+  folder can't be read; unexpected errors are logged instead of closing the window.
+- Applying updates on top of an unfinished install is blocked (it used to delete the install's
+  resume point and report success).
+- The in-app updater no longer restarts the app in the middle of an install started while it
+  was downloading.
+- Toggling mods quickly while refreshing could write an incomplete `modlist.txt`.
+- The Steam page re-checks requirements after an install instead of showing a stale
+  "ModOrganizer.exe not found".
+- A half-created MO2 profile (download failed) is repaired on the next "Set active".
+- MO2 profile errors stay visible instead of being replaced by the profile count.
+
 ## v0.1.9
 
 v0.1.8 was tagged but its release build failed on a CI checksum pin (not an app problem), so it was

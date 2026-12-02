@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -17,8 +18,6 @@ public static class NetworkErrors
     // Matched by name so the GUI doesn't take a hard dependency on each library's types.
     private static readonly HashSet<string> TransientTypeNames =
     [
-        "CurlException",
-        "LibGit2SharpException",
         "TimeoutRejectedException",
         "BrokenCircuitException",
         "NoMirrorsAvailableException",
@@ -49,12 +48,11 @@ public static class NetworkErrors
                 return false;
             }
             if (
-                ex
-                    is HttpRequestException
-                        or SocketException
-                        or TimeoutException
-                        or OperationCanceledException
+                ex is SocketException or TimeoutException or OperationCanceledException or HttpIOException
+                || ex is HttpRequestException http && IsTransientHttp(http)
                 || ex is IOException { InnerException: SocketException }
+                || ex is LibCurlImpersonate.CurlException curl && TransientCurlCodes.Contains(curl.Code)
+                || name == "LibGit2SharpException" && LooksLikeNetwork(ex.Message)
                 || TransientTypeNames.Contains(name)
             )
             {
@@ -63,6 +61,35 @@ public static class NetworkErrors
         }
         return transient;
     }
+
+    // A 404/403 is a dead link, not a dropped connection: retrying just wastes 3.5 minutes.
+    private static bool IsTransientHttp(HttpRequestException e) =>
+        e.StatusCode is null
+        || (int)e.StatusCode >= 500
+        || e.StatusCode is System.Net.HttpStatusCode.RequestTimeout or System.Net.HttpStatusCode.TooManyRequests;
+
+    // CURLE_* codes for connection-level failures; certificate or URL errors won't fix themselves.
+    private static readonly HashSet<int> TransientCurlCodes =
+    [
+        5, // COULDNT_RESOLVE_PROXY
+        6, // COULDNT_RESOLVE_HOST
+        7, // COULDNT_CONNECT
+        16, // HTTP2
+        18, // PARTIAL_FILE
+        28, // OPERATION_TIMEDOUT
+        35, // SSL_CONNECT_ERROR (handshake cut off mid-way)
+        52, // GOT_NOTHING
+        55, // SEND_ERROR
+        56, // RECV_ERROR
+        92, // HTTP2_STREAM
+        95, // HTTP3
+        96, // QUIC_CONNECT_ERROR
+    ];
+
+    // libgit2 has one exception type for everything, so tell network failures apart by message.
+    private static bool LooksLikeNetwork(string message) =>
+        new[] { "network", "connection", "timed out", "resolve", "socket", "ssl", "tls", "early eof", "unexpected eof" }
+            .Any(k => message.Contains(k, StringComparison.OrdinalIgnoreCase));
 
     private static IEnumerable<Exception> Flatten(Exception root)
     {

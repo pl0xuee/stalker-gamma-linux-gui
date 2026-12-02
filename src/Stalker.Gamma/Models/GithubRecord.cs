@@ -19,9 +19,11 @@ public class GithubRecord(
 ) : IDownloadableRecord
 {
     public string Name { get; } = name;
-    private string Url { get; } = url;
+    public string Url { get; } = url;
     private string NiceUrl { get; } = niceUrl;
-    public string ArchiveName { get; } = archiveName;
+
+    // set when another addon's archive would have the same name
+    public string ArchiveName { get; internal set; } = archiveName;
     private string? Md5 { get; } = md5;
     public string DownloadPath => Path.Join(_gammaDir, "downloads", ArchiveName);
     public string OutputDirName => _outputDirName;
@@ -54,7 +56,7 @@ public class GithubRecord(
             OnProgress(GammaProgressType.Download, 1);
             Downloaded = true;
         }
-        catch (Exception e)
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             throw new GithubRecordException(
                 $"""
@@ -75,7 +77,7 @@ public class GithubRecord(
             if (Directory.Exists(ExtractPath))
             {
                 DirUtils.NormalizePermissions(ExtractPath);
-                DirUtils.RecursivelyDeleteDirectory(ExtractPath, doNotMatch: []);
+                Directory.Delete(ExtractPath, true);
             }
 
             Directory.CreateDirectory(ExtractPath);
@@ -93,7 +95,7 @@ public class GithubRecord(
 
             WriteAddonMetaIni.Write(ExtractPath, ArchiveName, NiceUrl);
         }
-        catch (Exception e)
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             throw new GithubRecordException(
                 $"""

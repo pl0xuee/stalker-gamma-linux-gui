@@ -165,12 +165,12 @@ public partial class MainViewModel : ViewModelBase
                 })
             );
         Observable
-            .FromEventPattern<GammaProgress.GammaInstallDebugProgressEventArgs>(
-                h => gammaProgress.DebugProgressChanged += h,
-                h => gammaProgress.DebugProgressChanged -= h
+            .FromEventPattern<GammaProgress.GammaInstallWarningEventArgs>(
+                h => gammaProgress.Warning += h,
+                h => gammaProgress.Warning -= h
             )
             .Select(x => x.EventArgs)
-            .Subscribe(e => log.Append(e.Text ?? ""));
+            .Subscribe(e => log.Append($"Warning: {e.Message}"));
 
         var (ready, reason) = utilitiesReady.Check();
         if (!ready)
