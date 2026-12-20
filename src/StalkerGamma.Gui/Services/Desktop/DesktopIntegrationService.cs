@@ -147,7 +147,7 @@ public sealed class DesktopIntegrationService
         return entry.ToString();
     }
 
-    private static string ExecLine(string appImagePath) => $"Exec={QuoteExecArgument(appImagePath)} %U";
+    private static string ExecLine(string appImagePath) => $"Exec={QuoteExecArgument(appImagePath)}";
 
     private static string QuoteExecArgument(string value)
     {

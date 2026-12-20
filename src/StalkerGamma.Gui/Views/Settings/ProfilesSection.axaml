@@ -42,26 +42,14 @@
                            Text="A profile holds the folders of one GAMMA install and where it downloads from. Install, Update and PLAY use the active one."/>
             </StackPanel>
 
-            <!-- settings.json couldn't be read at startup -->
-            <StackPanel Spacing="8" IsVisible="{Binding IsReadOnly}">
-                <c:Callout Severity="Warning" Title="Settings are read-only"
-                           Message="{x:Static s:Strings.SettingsReadOnly}"/>
-                <Grid ColumnDefinitions="*,Auto">
-                    <Border Classes="inset">
-                        <SelectableTextBlock Text="{Binding ReadOnlyCommand}" VerticalAlignment="Center"/>
-                    </Border>
-                    <Button Grid.Column="1" Classes="ghost small" Margin="8,0,0,0"
-                            Command="{Binding CopyFixCommandCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Classes="small" Data="{StaticResource Icon.Copy}"/>
-                            <TextBlock Text="Copy"/>
-                        </StackPanel>
-                    </Button>
-                </Grid>
-            </StackPanel>
+            <!-- settings.json couldn't be read at startup; the shell's alert has the fix -->
+            <c:EmptyState IsVisible="{Binding IsReadOnly}" Padding="24,16,24,24"
+                          Icon="{StaticResource Icon.Lock}"
+                          Title="Profiles can't be shown"
+                          Message="The app couldn't read settings.json. Run the command in the notice at the top of the page, then restart the app."/>
 
             <!-- No profiles yet -->
-            <c:EmptyState IsVisible="{Binding !HasProfiles}" Padding="24,16,24,24"
+            <c:EmptyState IsVisible="{Binding CanCreateFirstProfile}" Padding="24,16,24,24"
                           Icon="{StaticResource Icon.Radiation}"
                           Title="No profile yet"
                           Message="A profile tells GAMMA where to install. Install creates one for you.">

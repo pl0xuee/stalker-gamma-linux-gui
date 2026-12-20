@@ -89,6 +89,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = Create();
 
         Assert.False(vm.HasProfiles);
+        Assert.True(vm.CanCreateFirstProfile);
         Assert.Null(vm.Editor);
         Assert.False(vm.IsDirty);
         Assert.False(vm.SaveCommand.CanExecute(null));
@@ -266,7 +267,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
     [Fact]
     [UnsupportedOSPlatform("windows")]
-    public void AnUnreadableSettingsFile_IsReadOnly_AndOffersTheFix()
+    public void AnUnreadableSettingsFile_IsReadOnly_AndOffersNoNewProfile()
     {
         Seed(Profile("Gamma", active: true));
         File.SetUnixFileMode(SettingsFile, UnixFileMode.None);
@@ -275,7 +276,7 @@ public sealed class SettingsViewModelTests : IDisposable
             var vm = Create();
 
             Assert.True(vm.IsReadOnly);
-            Assert.Contains("sudo chown", vm.ReadOnlyCommand);
+            Assert.False(vm.CanCreateFirstProfile);
             vm.Editor?.ProfileName = "Other";
             Assert.False(vm.SaveCommand.CanExecute(null));
         }

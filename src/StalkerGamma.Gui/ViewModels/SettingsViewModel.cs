@@ -90,7 +90,14 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     public partial bool IsDirty { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreateFirstProfile))]
     public partial bool HasProfiles { get; private set; }
+
+    /// <summary>
+    /// The zero-profile state. Not while settings.json is unreadable: its profiles exist but
+    /// can't be shown, and a new one couldn't be saved.
+    /// </summary>
+    public bool CanCreateFirstProfile => !HasProfiles && !IsReadOnly;
 
     [ObservableProperty]
     public partial string? NameError { get; private set; }
@@ -119,7 +126,6 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
 
     public bool IsReadOnly => _settings.IsReadOnly;
 
-    public string ReadOnlyCommand => ChownCommand(ConfigDirText(_settings.SettingsPath));
 
     public bool IsSelectedActive => _stored?.Active == true;
 
@@ -195,6 +201,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
             LoadEditor(SelectedProfile);
         }
         OnPropertyChanged(nameof(IsReadOnly));
+        OnPropertyChanged(nameof(CanCreateFirstProfile));
     }
 
     partial void OnSelectedProfileChanged(CliProfile? value)
@@ -624,7 +631,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     }
 
     [RelayCommand]
-    private Task CopyFixCommandAsync() => _dialogs.CopyTextAsync(Problem?.Command ?? ReadOnlyCommand);
+    private Task CopyFixCommandAsync() => _dialogs.CopyTextAsync(Problem?.Command ?? "");
 
     [RelayCommand]
     private void DismissProblem() => Problem = null;

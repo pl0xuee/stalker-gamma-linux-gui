@@ -37,7 +37,7 @@ public sealed class DesktopIntegrationServiceTests : IDisposable
 
         Assert.Equal("Application", keys["Type"]);
         Assert.Equal("Stalker GAMMA GUI", keys["Name"]);
-        Assert.Equal("\"/home/me/Apps/StalkerGammaGui.AppImage\" %U", keys["Exec"]);
+        Assert.Equal("\"/home/me/Apps/StalkerGammaGui.AppImage\"", keys["Exec"]);
         Assert.Equal("/home/me/Apps/StalkerGammaGui.AppImage", keys["TryExec"]);
         Assert.Equal("stalker-gamma-gui", keys["Icon"]);
         Assert.Equal("StalkerGamma.Gui", keys["StartupWMClass"]);
@@ -51,11 +51,11 @@ public sealed class DesktopIntegrationServiceTests : IDisposable
         Assert.StartsWith("[Desktop Entry]\n", DesktopIntegrationService.BuildEntry("/a.AppImage"));
 
     [Theory]
-    [InlineData("/home/me/My Games/gamma.AppImage", "\"/home/me/My Games/gamma.AppImage\" %U")]
-    [InlineData("/home/me/100%/gamma.AppImage", "\"/home/me/100%%/gamma.AppImage\" %U")]
-    [InlineData("/home/me/$HOME/a\"b.AppImage", "\"/home/me/\\\\$HOME/a\\\\\"b.AppImage\" %U")]
-    [InlineData("/home/me/back\\slash.AppImage", "\"/home/me/back\\\\\\\\slash.AppImage\" %U")]
-    [InlineData("/home/me/`tick`.AppImage", "\"/home/me/\\\\`tick\\\\`.AppImage\" %U")]
+    [InlineData("/home/me/My Games/gamma.AppImage", "\"/home/me/My Games/gamma.AppImage\"")]
+    [InlineData("/home/me/100%/gamma.AppImage", "\"/home/me/100%%/gamma.AppImage\"")]
+    [InlineData("/home/me/$HOME/a\"b.AppImage", "\"/home/me/\\\\$HOME/a\\\\\"b.AppImage\"")]
+    [InlineData("/home/me/back\\slash.AppImage", "\"/home/me/back\\\\\\\\slash.AppImage\"")]
+    [InlineData("/home/me/`tick`.AppImage", "\"/home/me/\\\\`tick\\\\`.AppImage\"")]
     public void Exec_quotes_odd_characters_in_the_path(string path, string exec) =>
         Assert.Equal(exec, Keys(DesktopIntegrationService.BuildEntry(path))["Exec"]);
 
