@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Stalker.Gamma.Models;
@@ -9,6 +11,26 @@ namespace StalkerGamma.Gui.Services;
 
 /// <summary>What a leftover resume.txt says it was written by.</summary>
 public sealed record PendingResume(string Command, string Path);
+
+/// <summary>What the GUI saved about an interrupted run, next to the CLI's resume.txt.</summary>
+public sealed record ResumeRunOptions
+{
+    /// <summary>The run was a one-click install: Resume ends with Steam setup.</summary>
+    public bool OneClick { get; init; }
+
+    /// <summary><see cref="ResumeService.FullInstallCommand"/> or <see cref="ResumeService.UpdateApplyCommand"/>.</summary>
+    public string Command { get; init; } = "";
+
+    public InstallRunOptions? Install { get; init; }
+
+    public UpdateRunOptions? Update { get; init; }
+
+    public DateTimeOffset StartedUtc { get; init; }
+}
+
+[JsonSerializable(typeof(ResumeRunOptions))]
+[JsonSourceGenerationOptions(WriteIndented = true)]
+internal partial class ResumeRunOptionsCtx : JsonSerializerContext;
 
 /// <summary>
 /// Mirror of the CLI's ResumeUtility: a failed install/update leaves resume.txt in the GAMMA
@@ -94,48 +116,102 @@ public class ResumeService(LogService log)
         }
     }
 
-    // GUI-only sidecar (the CLI's resume.txt format is left untouched): marks that the
-    // interrupted run was a one-click install, so Resume also runs the Steam phase.
-    private const string OneClickMarkerName = ".gui-oneclick-pending";
+    /// <summary>
+    /// GUI-only sidecar next to resume.txt (whose CLI format is left untouched): the options the
+    /// interrupted run used, and whether it was a one-click install that should end with Steam
+    /// setup.
+    /// </summary>
+    public const string RunOptionsFileName = ".gui-resume.json";
 
-    public void MarkOneClick(string gamma)
+    // Older builds marked a one-click run with this empty file; read once and replaced.
+    private const string LegacyOneClickMarkerName = ".gui-oneclick-pending";
+
+    /// <summary>The options saved for the interrupted run in <paramref name="gamma"/>, if any.</summary>
+    public ResumeRunOptions? LoadRunOptions(string? gamma)
+    {
+        if (string.IsNullOrWhiteSpace(gamma))
+        {
+            return null;
+        }
+        var path = Path.Join(gamma, RunOptionsFileName);
+        try
+        {
+            if (File.Exists(path))
+            {
+                return JsonSerializer.Deserialize(File.ReadAllText(path), ResumeRunOptionsCtx.Default.ResumeRunOptions);
+            }
+            if (File.Exists(Path.Join(gamma, LegacyOneClickMarkerName)))
+            {
+                var migrated = new ResumeRunOptions { OneClick = true, Command = FullInstallCommand };
+                WriteRunOptions(gamma, migrated);
+                return migrated;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            log.Append($"Could not read {path}: {e.Message}");
+        }
+        return null;
+    }
+
+    public void WriteRunOptions(string gamma, ResumeRunOptions options)
     {
         try
         {
             Directory.CreateDirectory(gamma);
-            File.WriteAllText(Path.Join(gamma, OneClickMarkerName), "");
+            AtomicFile.WriteAllText(
+                Path.Join(gamma, RunOptionsFileName),
+                JsonSerializer.Serialize(options, ResumeRunOptionsCtx.Default.ResumeRunOptions)
+            );
+            TryDelete(Path.Join(gamma, LegacyOneClickMarkerName));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            log.Append($"Could not write one-click marker: {e.Message}");
+            log.Append($"Could not save the run's options: {e.Message}");
         }
     }
 
-    public bool IsOneClick(string? gamma) =>
-        !string.IsNullOrWhiteSpace(gamma) && File.Exists(Path.Join(gamma, OneClickMarkerName));
+    /// <summary>Records that the run in <paramref name="gamma"/> should end with Steam setup.</summary>
+    public void MarkOneClick(string gamma) =>
+        WriteRunOptions(
+            gamma,
+            (LoadRunOptions(gamma) ?? new ResumeRunOptions { Command = FullInstallCommand }) with
+            {
+                OneClick = true,
+            }
+        );
+
+    public bool IsOneClick(string? gamma) => LoadRunOptions(gamma)?.OneClick == true;
 
     public void ClearOneClick(string gamma)
     {
-        try
+        if (LoadRunOptions(gamma) is { OneClick: true } options)
         {
-            var marker = Path.Join(gamma, OneClickMarkerName);
-            if (File.Exists(marker))
-            {
-                File.Delete(marker);
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            log.Append($"Could not delete one-click marker: {e.Message}");
+            WriteRunOptions(gamma, options with { OneClick = false });
         }
     }
 
+    /// <summary>Removes the run options when no resume.txt is left for them to describe.</summary>
+    public void DeleteRunOptionsIfOrphaned(string gamma)
+    {
+        if (Find(gamma) is null)
+        {
+            TryDelete(Path.Join(gamma, RunOptionsFileName));
+        }
+    }
+
+    /// <summary>Removes resume.txt and the run options saved with it.</summary>
     public void Delete(string gamma)
     {
-        ClearOneClick(gamma);
+        TryDelete(ResumeState.GetPath(gamma));
+        TryDelete(Path.Join(gamma, RunOptionsFileName));
+        TryDelete(Path.Join(gamma, LegacyOneClickMarkerName));
+    }
+
+    private void TryDelete(string path)
+    {
         try
         {
-            var path = ResumeState.GetPath(gamma);
             if (File.Exists(path))
             {
                 File.Delete(path);
@@ -143,7 +219,7 @@ public class ResumeService(LogService log)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            log.Append($"Could not delete resume file: {e.Message}");
+            log.Append($"Could not delete {path}: {e.Message}");
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
+using Stalker.Gamma.GammaInstallerServices;
 
 namespace StalkerGamma.Gui.Services;
 
@@ -13,99 +14,251 @@ public enum OperationOutcome
     Failed,
 }
 
-public sealed record OperationResult(OperationOutcome Outcome, Exception? Error = null);
+/// <summary>What an operation is, so progress and alerts can be worded for it.</summary>
+public enum OperationKind
+{
+    Install,
+    Update,
+    AnomalyInstall,
+    Steam,
+    Maintenance,
+    UpdateCheck,
+    Other,
+}
+
+/// <param name="Friendly">The failure explained for the player; null unless the outcome is Failed.</param>
+public sealed record OperationResult(
+    OperationOutcome Outcome,
+    Exception? Error = null,
+    UserFacingError? Friendly = null
+);
 
 /// <summary>
-/// Runs one engine operation at a time (the engine's GammaProgress/StalkerGammaSettings singletons
-/// are not safe for concurrent operations). Each run gets a fresh DI scope, which also disposes
-/// the scoped GammaInstaller (HttpClient) afterwards.
-/// Observable so every page can grey out its action buttons while a run is in flight instead of
-/// letting a second click fail with a confusing "Another operation is running".
+/// Runs one operation at a time (the engine's GammaProgress/StalkerGammaSettings singletons are
+/// not safe for concurrent operations). Each run gets a fresh DI scope, which also disposes the
+/// scoped GammaInstaller (HttpClient) afterwards. Observable so every page can grey out its
+/// action buttons while a run is in flight.
 /// </summary>
+/// <remarks>
+/// A quiet run (a background check) raises no Started/Completed events and doesn't set
+/// <see cref="IsBusy"/>; when the player starts something it's cancelled and awaited first.
+/// </remarks>
 public class OperationRunner(
     IServiceProvider serviceProvider,
     SettingsService settingsService,
     LogService log,
-    UtilitiesReadyService utilitiesReady,
-    Stalker.Gamma.GammaInstallerServices.GammaProgress gammaProgress
+    IUtilitiesReady utilitiesReady,
+    GammaProgress gammaProgress
 ) : ObservableObject
 {
+    /// <summary>True while a non-quiet run is in flight.</summary>
     public bool IsBusy
     {
         get => _isBusy;
         private set => SetProperty(ref _isBusy, value);
     }
 
-    public string? CurrentOperation { get; private set; }
+    /// <summary>Name of the running non-quiet operation.</summary>
+    public string? CurrentOperation
+    {
+        get => _currentOperation;
+        private set => SetProperty(ref _currentOperation, value);
+    }
 
+    /// <summary>Kind of the running non-quiet operation.</summary>
+    public OperationKind? CurrentKind
+    {
+        get => _currentKind;
+        private set => SetProperty(ref _currentKind, value);
+    }
+
+    /// <summary>Raised on the caller's thread when a non-quiet run starts.</summary>
     public event Action<string>? Started;
+
+    /// <summary>Raised on the caller's thread when a non-quiet run ends.</summary>
     public event Action<string, OperationResult>? Completed;
 
     public async Task<OperationResult> RunAsync(
         string name,
         Func<IServiceProvider, CancellationToken, Task> work,
-        int? downloadThreadsOverride = null
+        OperationKind kind = OperationKind.Other,
+        int? downloadThreadsOverride = null,
+        bool usesEngine = true,
+        bool quiet = false,
+        bool useAnomalyMirror = false,
+        bool useGitRepoMirror = false
     )
     {
-        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
+        var run = new Run(quiet);
+        Run? preempted;
+        lock (_gate)
         {
-            return new OperationResult(
-                OperationOutcome.Failed,
-                new InvalidOperationException($"Another operation is running: {CurrentOperation}")
-            );
+            if (_current is { } current && (quiet || !current.Quiet))
+            {
+                return new OperationResult(
+                    OperationOutcome.Failed,
+                    new InvalidOperationException(
+                        $"Another operation is running: {(current.Quiet ? "a background check" : CurrentOperation)}"
+                    )
+                );
+            }
+            preempted = _current;
+            _current = run;
         }
 
-        CurrentOperation = name;
-        IsBusy = true;
-        _cts = new CancellationTokenSource();
-        Started?.Invoke(name);
-        log.Append($"{name}: started");
+        if (!quiet)
+        {
+            CurrentOperation = name;
+            CurrentKind = kind;
+            IsBusy = true;
+            Started?.Invoke(name);
+            log.Append($"{name}: started");
+        }
         OperationResult result;
         try
         {
-            gammaProgress.Reset();
-            // Before the dependency check: whether curl is needed depends on the server URL.
-            settingsService.ApplyActiveProfileToEngine(downloadThreadsOverride);
-            // Fail fast, not 30GB in: the CLI checks dependencies before every command.
-            var (ready, reason) = utilitiesReady.Check();
-            if (!ready)
+            if (preempted is not null)
             {
-                throw new InvalidOperationException($"Missing dependencies:\n{reason}");
+                await preempted.CancelAndWaitAsync();
+            }
+            if (usesEngine)
+            {
+                gammaProgress.Reset();
+                // Before the dependency check: whether curl is needed depends on the server URL.
+                settingsService.ApplyActiveProfileToEngine(
+                    downloadThreadsOverride,
+                    useAnomalyMirror,
+                    useGitRepoMirror
+                );
+                // Fail fast, not 30GB in: the CLI checks dependencies before every command.
+                var (ready, reason) = utilitiesReady.Check();
+                if (!ready)
+                {
+                    throw new MissingDependencyException(reason);
+                }
             }
             using var scope = serviceProvider.CreateScope();
-            await Task.Run(() => work(scope.ServiceProvider, _cts.Token), _cts.Token);
+            var token = run.Cts.Token;
+            await Task.Run(() => work(scope.ServiceProvider, token), token);
             result = new OperationResult(OperationOutcome.Succeeded);
-            log.Append($"{name}: finished");
+            if (!quiet)
+            {
+                log.Append($"{name}: finished");
+            }
         }
-        catch (Exception) when (_cts?.IsCancellationRequested == true)
+        catch (Exception) when (run.Cts.IsCancellationRequested)
         {
             // The engine wraps cancellation in its own exception types ("Error extracting
             // repo" with a canceled inner task), so go by the token, not the exception. An
             // OperationCanceledException without a cancel request (e.g. an HTTP timeout) is a
             // failure and falls through so its message is logged.
             result = new OperationResult(OperationOutcome.Cancelled);
-            log.Append($"{name}: cancelled");
+            if (!quiet)
+            {
+                log.Append($"{name}: cancelled");
+            }
         }
         catch (Exception e)
         {
-            result = new OperationResult(OperationOutcome.Failed, e);
-            log.Append($"{name}: FAILED — {e.Message}");
+            var friendly = FailureAdvisor.Describe(e);
+            result = new OperationResult(OperationOutcome.Failed, e, friendly);
+            if (!quiet)
+            {
+                log.Append($"{name} failed: {friendly.Title}. {friendly.Message}");
+            }
+            log.AppendFileOnly($"{name} failed: {e}");
         }
         finally
         {
-            _cts.Dispose();
-            _cts = null;
-            CurrentOperation = null;
-            Interlocked.Exchange(ref _busy, 0);
-            IsBusy = false;
+            lock (_gate)
+            {
+                if (_current == run)
+                {
+                    _current = null;
+                }
+            }
+            run.Finish();
+            if (!quiet)
+            {
+                CurrentOperation = null;
+                CurrentKind = null;
+                IsBusy = false;
+            }
         }
-        Completed?.Invoke(name, result);
+        if (!quiet)
+        {
+            Completed?.Invoke(name, result);
+        }
         return result;
     }
 
-    public void Cancel() => _cts?.Cancel();
+    /// <summary>Cancels whatever is running, quiet or not.</summary>
+    public void Cancel()
+    {
+        Run? current;
+        lock (_gate)
+        {
+            current = _current;
+        }
+        current?.Cancel();
+    }
 
-    private int _busy;
+    /// <summary>Completes when nothing is running.</summary>
+    public async Task WhenIdle()
+    {
+        while (true)
+        {
+            Run? current;
+            lock (_gate)
+            {
+                current = _current;
+            }
+            if (current is null)
+            {
+                return;
+            }
+            await current.Done;
+        }
+    }
+
+    private sealed class Run(bool quiet)
+    {
+        private readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool Quiet { get; } = quiet;
+
+        public CancellationTokenSource Cts { get; } = new();
+
+        public Task Done => _done.Task;
+
+        public void Cancel()
+        {
+            try
+            {
+                Cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Finished in the meantime.
+            }
+        }
+
+        public Task CancelAndWaitAsync()
+        {
+            Cancel();
+            return Done;
+        }
+
+        public void Finish()
+        {
+            _done.TrySetResult();
+            Cts.Dispose();
+        }
+    }
+
+    private readonly object _gate = new();
+    private Run? _current;
     private bool _isBusy;
-    private CancellationTokenSource? _cts;
+    private string? _currentOperation;
+    private OperationKind? _currentKind;
 }

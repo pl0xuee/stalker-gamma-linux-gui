@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -33,16 +35,59 @@ public partial class App : Application
             e.Handled = true;
         };
 
+        log.AppendFileOnly(
+            $"STALKER GAMMA GUI {AppUpdateService.CurrentVersion}, engine stalker-gamma-cli {EngineInfo.Version} ({EngineInfo.ShortCommit})"
+        );
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
+            var window = new MainWindow
             {
                 DataContext = Services.GetRequiredService<MainViewModel>(),
             };
+            window.Opened += (_, _) => StartBackgroundTasks(log);
+            desktop.ShutdownRequested += (_, _) => _shutdown.Cancel();
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>Runs every <see cref="IStartupTask"/> once, each on its own task.</summary>
+    private void StartBackgroundTasks(LogService log)
+    {
+        if (_startedTasks)
+        {
+            return;
+        }
+        _startedTasks = true;
+        var ct = _shutdown.Token;
+        foreach (var task in Services.GetServices<IStartupTask>())
+        {
+            _ = Task.Run(
+                async () =>
+                {
+                    try
+                    {
+                        await task.RunAsync(ct);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        // App closing.
+                    }
+                    catch (Exception e)
+                    {
+                        log.Append($"Background task {task.GetType().Name} stopped: {e.Message}");
+                        log.AppendFileOnly(e.ToString());
+                    }
+                },
+                CancellationToken.None
+            );
+        }
+    }
+
+    private readonly CancellationTokenSource _shutdown = new();
+    private bool _startedTasks;
 
     private static ServiceProvider BuildServices() =>
         new ServiceCollection()
@@ -52,10 +97,21 @@ public partial class App : Application
             .AddSingleton<SettingsService>()
             .AddSingleton<Mo2ProfileService>()
             .AddSingleton<SetupUtilitiesService>()
-            .AddSingleton<UtilitiesReadyService>()
+            .AddSingleton<IUtilitiesReady, UtilitiesReadyService>()
             .AddSingleton<OperationRunner>()
             .AddSingleton<LogService>()
             .AddSingleton<ResumeService>()
+            .AddSingleton<ProgressTracker>()
+            .AddSingleton<GammaOperations>()
+            .AddSingleton<IDialogService, AvaloniaDialogService>()
+            .AddSingleton<NavigationService>()
+            .AddSingleton<AppAlertsService>()
+            .AddSingleton<DiskInfoService>()
+            .AddSingleton<InstallStateService>()
+            .AddSingleton<UpdateStatusService>()
+            .AddSingleton<IBackupService, Services.Maintenance.BackupService>()
+            .AddSingleton<GameProcessService>()
+            .AddSingleton<IStartupTask>(sp => sp.GetRequiredService<GameProcessService>())
             .AddSingleton<GetRemoteGitRepoCommit>()
             .AddSingleton<AnomalyService>()
             .AddSingleton<AppUpdateService>()
@@ -69,6 +125,7 @@ public partial class App : Application
             .AddSingleton<Services.Steam.ProtontricksService>()
             .AddSingleton<Services.Steam.SteamGridArtService>()
             .AddSingleton<Services.Steam.SteamIntegrationService>()
+            .AddSingleton<Services.Steam.SteamPreflightService>()
             .AddSingleton<MainViewModel>()
             .AddSingleton<InstallViewModel>()
             .AddSingleton<UpdatesViewModel>()

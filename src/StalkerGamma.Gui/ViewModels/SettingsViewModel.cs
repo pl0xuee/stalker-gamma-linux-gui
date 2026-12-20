@@ -13,7 +13,7 @@ using StalkerGamma.Gui.Services;
 
 namespace StalkerGamma.Gui.ViewModels;
 
-public partial class SettingsViewModel : ViewModelBase
+public partial class SettingsViewModel : ViewModelBase, IPageViewModel
 {
     public ObservableCollection<CliProfile> Profiles { get; } = [];
 
@@ -71,9 +71,11 @@ public partial class SettingsViewModel : ViewModelBase
         Mo2ProfileService mo2Profiles,
         LogService log,
         AppUpdateService appUpdate,
-        OperationRunner runner
+        OperationRunner runner,
+        IDialogService dialogs
     )
     {
+        _dialogs = dialogs;
         _settings = settings;
         _gui = gui;
         _mo2Profiles = mo2Profiles;
@@ -84,6 +86,12 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     partial void OnSelectedProfileChanged(CliProfile? value) => UpdatePathWarning();
+
+    public Task OnNavigatedToAsync(string? section)
+    {
+        Reload();
+        return Task.CompletedTask;
+    }
 
     [RelayCommand]
     private async Task CheckAppUpdateAsync()
@@ -128,7 +136,7 @@ public partial class SettingsViewModel : ViewModelBase
         // Don't tear the app down mid-operation: a 40GB install shares this process.
         if (Runner.IsBusy)
         {
-            UpdateStatusText = "Finish or cancel the running operation before updating.";
+            UpdateStatusText = Strings.FinishRunningOperation;
             return;
         }
         CanInstallUpdate = false;
@@ -252,7 +260,7 @@ public partial class SettingsViewModel : ViewModelBase
             "Gamma" => p.Gamma,
             _ => p.Cache,
         };
-        var picked = await PathPicker.PickFolderAsync($"Select the {which} directory", current);
+        var picked = await _dialogs.PickFolderAsync($"Select the {which} directory", current);
         if (picked is null)
         {
             return;
@@ -284,7 +292,7 @@ public partial class SettingsViewModel : ViewModelBase
             "Gamma" => p.Gamma,
             _ => p.Cache,
         };
-        var (ok, message) = PathPicker.Reveal(path);
+        var (ok, message) = _dialogs.Reveal(path);
         if (!ok)
         {
             StatusText = message;
@@ -294,7 +302,7 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void OpenSettingsFolder()
     {
-        var (ok, message) = PathPicker.Reveal(AppPaths.ConfigDir);
+        var (ok, message) = _dialogs.Reveal(AppPaths.ConfigDir);
         if (!ok)
         {
             StatusText = message;
@@ -304,7 +312,7 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void OpenLogFile()
     {
-        var (ok, message) = PathPicker.Reveal(_log.LogFilePath);
+        var (ok, message) = _dialogs.Reveal(_log.LogFilePath);
         StatusText = ok ? $"Log folder: {message}" : message;
     }
 
@@ -376,9 +384,11 @@ public partial class SettingsViewModel : ViewModelBase
             return;
         }
         if (
-            !await ConfirmDialog.ShowAsync(
+            !await _dialogs.ConfirmAsync(
                 "Delete profile",
-                $"Delete the config profile '{SelectedProfile.ProfileName}'? Installed files are not touched."
+                $"Delete the config profile '{SelectedProfile.ProfileName}'? Installed files are not touched.",
+                "Delete",
+                danger: true
             )
         )
         {
@@ -417,6 +427,7 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly GuiSettingsService _gui;
     private readonly Mo2ProfileService _mo2Profiles;
     private readonly LogService _log;
+    private readonly IDialogService _dialogs;
     private readonly AppUpdateService _appUpdate;
     private readonly List<CliProfile> _watched = [];
     private AppUpdateCheck? _pendingUpdate;

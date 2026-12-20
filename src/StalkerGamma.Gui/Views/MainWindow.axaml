@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StalkerGamma.Gui.ViewModels"
         xmlns:c="using:StalkerGamma.Gui.Controls"
+        xmlns:v="using:StalkerGamma.Gui.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="720"
@@ -146,11 +147,40 @@
         <!-- Page content -->
         <Border Background="{StaticResource Brush.BgGlow}">
             <DockPanel Name="Page">
+                <!-- App-wide alerts (missing component, settings file problems) above every page -->
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Alerts}"
+                              IsVisible="{Binding Alerts.Count}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AlertItem">
+                            <c:Callout Margin="0,0,0,16"
+                                       Severity="{Binding Severity, Converter={x:Static v:MainWindow.AlertSeverityToCallout}}"
+                                       Title="{Binding Title}" Message="{Binding Message}"
+                                       IsDismissible="{Binding Dismissible}"
+                                       DismissCommand="{Binding Dismiss}">
+                                <c:Callout.Actions>
+                                    <ItemsControl ItemsSource="{Binding Actions}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:AlertActionItem">
+                                                <Button Content="{Binding Label}" Command="{Binding Command}"
+                                                        Classes.accent="{Binding Primary}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </c:Callout.Actions>
+                            </c:Callout>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <c:Callout DockPanel.Dock="Top" Severity="Warning" Margin="0,0,0,16"
                            Icon="{StaticResource Icon.Lock}"
                            IsVisible="{Binding IsPageLocked}"
                            Message="Locked while an install or update runs, so changes can't clash with it. Watch progress on Install, or press Cancel at the bottom."/>
-                <ContentControl Content="{Binding SelectedNavItem.Page}"
+                <ContentControl Content="{Binding CurrentNavItem.Page}"
                                 IsEnabled="{Binding !IsPageLocked}"/>
             </DockPanel>
         </Border>

@@ -39,7 +39,7 @@ public partial class ModRow(ModsViewModel owner) : ObservableObject
     }
 }
 
-public partial class ModsViewModel : ViewModelBase
+public partial class ModsViewModel : ViewModelBase, IPageViewModel
 {
     /// <summary>Every entry, in modlist order — this is what gets written back.</summary>
     public List<ModRow> Mods { get; } = [];
@@ -68,12 +68,20 @@ public partial class ModsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string UltrawideStatusText { get; set; } = "";
 
-    public ModsViewModel(SettingsService settings, LogService log, UltrawideFixService ultrawideFix)
+    public ModsViewModel(
+        SettingsService settings,
+        LogService log,
+        UltrawideFixService ultrawideFix,
+        IDialogService dialogs
+    )
     {
         _settings = settings;
         _log = log;
         _ultrawideFix = ultrawideFix;
+        _dialogs = dialogs;
     }
+
+    public Task OnNavigatedToAsync(string? section) => RefreshAsync();
 
     partial void OnFilterChanged(string value) => ApplyFilter();
 
@@ -88,7 +96,7 @@ public partial class ModsViewModel : ViewModelBase
             var p = _settings.ActiveProfile;
             if (p is null)
             {
-                StatusText = "No active profile — create one in Settings first.";
+                StatusText = Strings.NoActiveProfile;
                 return;
             }
             ProfileName = p.Mo2Profile;
@@ -223,7 +231,7 @@ public partial class ModsViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            UltrawideStatusText = "No active profile — create one in Settings first.";
+            UltrawideStatusText = Strings.NoActiveProfile;
             return;
         }
         UltrawideStatusText = "Applying…";
@@ -257,9 +265,11 @@ public partial class ModsViewModel : ViewModelBase
             return;
         }
         if (
-            !await ConfirmDialog.ShowAsync(
+            !await _dialogs.ConfirmAsync(
                 "Delete mod",
-                $"Delete '{mod.Name}' and its files from the mods directory? This cannot be undone."
+                $"Delete '{mod.Name}' and its files from the mods directory? This cannot be undone.",
+                "Delete",
+                danger: true
             )
         )
         {
@@ -289,6 +299,7 @@ public partial class ModsViewModel : ViewModelBase
 
     private readonly SettingsService _settings;
     private readonly LogService _log;
+    private readonly IDialogService _dialogs;
     private readonly UltrawideFixService _ultrawideFix;
     private readonly System.Threading.SemaphoreSlim _saveLock = new(1, 1);
     private bool _loading;

@@ -3,41 +3,20 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Reactive.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.DependencyInjection;
-using Stalker.Gamma.Factories;
-using Stalker.Gamma.GammaInstallerServices;
-using Stalker.Gamma.GammaInstallerServices.GammaInstaller;
 using StalkerGamma.Gui.Services;
+using StalkerGamma.Gui.Services.Steam;
 
 namespace StalkerGamma.Gui.ViewModels;
 
-public partial class ModProgressRow : ObservableObject
+public partial class InstallViewModel : ViewModelBase, IPageViewModel
 {
-    public required string Name { get; init; }
-
-    [ObservableProperty]
-    public partial string Phase { get; set; } = "";
-
-    [ObservableProperty]
-    public partial double Progress { get; set; }
-
-    /// <summary>True while a download reports no total size (shows a busy bar, not a bogus percentage).</summary>
-    [ObservableProperty]
-    public partial bool IsIndeterminate { get; set; }
-
-    /// <summary>"47.30 %" or, when the size is unknown, "123.45 MB".</summary>
-    [ObservableProperty]
-    public partial string Detail { get; set; } = "";
-}
-
-public partial class InstallViewModel : ViewModelBase
-{
-    public ObservableCollection<ModProgressRow> ModRows { get; } = [];
+    /// <summary>Per-mod progress of the running (or last) operation.</summary>
+    public ObservableCollection<ModProgressRow> ModRows => _progress.Rows;
 
     [ObservableProperty]
     public partial bool Minimal { get; set; }
@@ -92,12 +71,12 @@ public partial class InstallViewModel : ViewModelBase
         SettingsService settings,
         AnomalyService anomalyService,
         LogService log,
-        GammaProgress gammaProgress,
-        Services.Steam.SteamLocator steamLocator,
-        Services.Steam.CompatToolCatalog compatToolCatalog,
-        Services.Steam.SteamIntegrationService steamIntegration,
-        Services.Steam.ProtontricksService protontricks,
-        ResumeService resume
+        ProgressTracker progress,
+        GammaOperations operations,
+        SteamPreflightService steamPreflight,
+        SteamIntegrationService steamIntegration,
+        ResumeService resume,
+        IDialogService dialogs
     )
     {
         _runner = runner;
@@ -105,24 +84,20 @@ public partial class InstallViewModel : ViewModelBase
         _settings = settings;
         _anomalyService = anomalyService;
         _log = log;
-        _steamLocator = steamLocator;
-        _compatToolCatalog = compatToolCatalog;
+        _progress = progress;
+        _operations = operations;
+        _steamPreflight = steamPreflight;
         _steamIntegration = steamIntegration;
-        _protontricks = protontricks;
-
-        // Batch (not sample) so no per-mod terminal state is lost, then update rows on the UI thread.
-        Observable
-            .FromEventPattern<GammaProgress.GammaInstallProgressEventArgs>(
-                h => gammaProgress.ProgressChanged += h,
-                h => gammaProgress.ProgressChanged -= h
-            )
-            .Select(x => x.EventArgs)
-            .Buffer(TimeSpan.FromMilliseconds(250))
-            .Where(batch => batch.Count > 0)
-            .Subscribe(batch => Dispatcher.UIThread.Post(() => ApplyProgressBatch(batch)));
+        _dialogs = dialogs;
 
         // A run that fails leaves resume.txt behind; one that succeeds removes it.
         runner.Completed += (_, _) => Dispatcher.UIThread.Post(RefreshResume);
+    }
+
+    public Task OnNavigatedToAsync(string? section)
+    {
+        RefreshProfilePaths();
+        return Task.CompletedTask;
     }
 
     public string AnomalyPath => _settings.ActiveProfile?.Anomaly ?? "(no active profile)";
@@ -185,7 +160,7 @@ public partial class InstallViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            _log.Append("No active profile — create one in Settings first.");
+            _log.Append(Strings.NoActiveProfile);
             return;
         }
         if (!ValidateInstallInputs(p))
@@ -198,19 +173,40 @@ public partial class InstallViewModel : ViewModelBase
         {
             return;
         }
-        ModRows.Clear();
-        _rowLookup.Clear();
         if (!resume)
         {
             // A fresh plain install replaces any interrupted one-click run.
             _resume.ClearOneClick(p.Gamma);
         }
+        var options = OptionsFor(p, resume);
 
         await _runner.RunAsync(
             resume ? "Resume install" : "Full install",
-            (sp, ct) => InstallWithRetryAsync(sp, p, resume, ct)
+            (sp, ct) => _operations.FullInstallAsync(sp, p, options, resume, ct),
+            OperationKind.Install,
+            options.DownloadThreads,
+            useAnomalyMirror: options.UseAnomalyMirror,
+            useGitRepoMirror: options.UseGitRepoMirror
         );
     }
+
+    /// <summary>A resumed run continues with the choices it started with, not today's ticks.</summary>
+    private InstallRunOptions OptionsFor(Models.CliProfile p, bool resume) =>
+        (resume ? _resume.LoadRunOptions(p.Gamma)?.Install : null)
+        ?? new InstallRunOptions(
+            Minimal,
+            SkipGithubDownloads,
+            SkipExtractOnHashMatch,
+            PreserveUserSettings,
+            PreserveMcmSettings,
+            UseAnomalyMirror,
+            UseGitRepoMirror: false,
+            AutoRetryNetworkErrors,
+            NullIfEmpty(ModPackMakerPath),
+            NullIfEmpty(ModListPath),
+            Offline,
+            DownloadThreads: null
+        );
 
     /// <summary>Fail before the download starts, not 30GB in.</summary>
     private bool ValidateInstallInputs(Models.CliProfile p)
@@ -254,10 +250,10 @@ public partial class InstallViewModel : ViewModelBase
             return;
         }
 
-        Services.Steam.SteamSetupContext? steamCtx = null;
+        SteamSetupContext? steamCtx = null;
         if (setupSteam)
         {
-            var (ctx, problem) = await BuildSteamContextAsync(p);
+            var (ctx, problem) = await _steamPreflight.BuildContextForProfileAsync(p, CancellationToken.None);
             if (ctx is null && !resume)
             {
                 CheckResultText = $"Steam setup blocked: {problem}";
@@ -279,12 +275,10 @@ public partial class InstallViewModel : ViewModelBase
         {
             return;
         }
-        ModRows.Clear();
-        _rowLookup.Clear();
         var gamma = p.Gamma;
         // Marked before the run: the engine writes resume.txt as it goes, so a closed window,
         // crash or power cut still leaves both behind and Resume finishes with Steam setup.
-        // FullInstallCoreAsync clears it when the install phase succeeds.
+        // GammaOperations removes it when the install phase succeeds.
         if (setupSteam)
         {
             _resume.MarkOneClick(gamma);
@@ -295,11 +289,12 @@ public partial class InstallViewModel : ViewModelBase
         }
 
         CheckResultText = "";
+        var options = OptionsFor(p, resume);
         var result = await _runner.RunAsync(
             resume ? "Resume one-click install" : "One-click install",
             async (sp, ct) =>
             {
-                await InstallWithRetryAsync(sp, p, resume, ct);
+                await _operations.FullInstallAsync(sp, p, options, resume, ct);
                 if (steamCtx is not null)
                 {
                     if (!File.Exists(steamCtx.Mo2Exe))
@@ -314,7 +309,11 @@ public partial class InstallViewModel : ViewModelBase
                         $"All done! Launch '{steamCtx.AppName}' from your Steam library to play."
                     );
                 }
-            }
+            },
+            OperationKind.Install,
+            options.DownloadThreads,
+            useAnomalyMirror: options.UseAnomalyMirror,
+            useGitRepoMirror: options.UseGitRepoMirror
         );
         var interrupted = result.Outcome != OperationOutcome.Succeeded && _resume.Find(gamma) is not null;
         if (!interrupted)
@@ -332,152 +331,18 @@ public partial class InstallViewModel : ViewModelBase
             _ when interrupted =>
                 "The install stopped before finishing. Press Resume above to continue where it left off.",
             OperationOutcome.Cancelled => "Install cancelled.",
-            _ => $"Install failed: {result.Error?.Message} (press Log at the bottom right for details)",
+            _ => $"Install failed: {result.Friendly?.Title}. {result.Friendly?.Message} {Strings.SeeLogForDetails}",
         };
     }
 
-    private static readonly TimeSpan[] NetworkRetryDelays =
-    [
-        TimeSpan.FromSeconds(30),
-        TimeSpan.FromSeconds(60),
-        TimeSpan.FromSeconds(120),
-    ];
-
-    /// <summary>
-    /// Full install that survives a dropped connection (e.g. switching VPN servers): waits,
-    /// then resumes from the progress FullInstallCoreAsync saved. The global Cancel button
-    /// stops the wait.
-    /// </summary>
-    private async Task InstallWithRetryAsync(
-        IServiceProvider sp,
-        Models.CliProfile p,
-        bool resume,
-        System.Threading.CancellationToken ct
-    )
+    private void ReportSteamStep(int index, StepState state, string detail)
     {
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                await FullInstallCoreAsync(sp, p, resume, ct);
-                return;
-            }
-            catch (Exception e)
-                when (AutoRetryNetworkErrors
-                    && attempt < NetworkRetryDelays.Length
-                    && !ct.IsCancellationRequested
-                    && NetworkErrors.IsTransient(e)
-                )
-            {
-                var delay = NetworkRetryDelays[attempt];
-                _log.Append($"Network problem: {e.Message}");
-                _log.Append(
-                    $"Retrying in {delay.TotalSeconds:0}s (attempt {attempt + 1} of {NetworkRetryDelays.Length}); already-finished downloads are kept. Press Cancel to stop."
-                );
-                await Task.Delay(delay, ct);
-                // Finished items count themselves again on the resumed pass.
-                sp.GetRequiredService<GammaProgress>().Reset();
-                resume = true;
-            }
-        }
-    }
-
-    private async Task FullInstallCoreAsync(
-        IServiceProvider sp,
-        Models.CliProfile p,
-        bool resume,
-        System.Threading.CancellationToken ct
-    )
-    {
-        sp.GetRequiredService<Stalker.Gamma.Models.StalkerGammaSettings>().UseAnomalyMirror =
-            UseAnomalyMirror;
-        var installer = Offline
-            ? sp.GetRequiredService<OfflineGammaInstaller>()
-            : sp.GetRequiredService<IGammaInstaller>();
-        var settings = sp.GetRequiredService<Stalker.Gamma.Models.StalkerGammaSettings>();
-        // Snapshot: resume.txt must land where this run started, whatever happens to the profile.
-        var gamma = p.Gamma;
-        var resumeState = await _resume.LoadAsync(resume, gamma, ResumeService.FullInstallCommand, ct);
-        var args = GammaInstallerArgs
-            .Create(p.Anomaly, gamma, p.Cache)
-            .WithCancellationToken(ct)
-            .WithDownloadGithubArchives(!SkipGithubDownloads)
-            .WithSkipExtractOnHashMatch(SkipExtractOnHashMatch)
-            .WithMo2Profile(p.Mo2Profile)
-            .WithMinimal(Minimal)
-            .WithOffline(Offline)
-            .WithModPackMakerPath(NullIfEmpty(ModPackMakerPath))
-            .WithModListPath(NullIfEmpty(ModListPath))
-            .WithPreserveUserLtx(PreserveUserSettings)
-            .WithPreserveMcmSettings(PreserveMcmSettings)
-            .WithUseStalkerGammaServerUrl(settings.StalkerGammaServerUrl)
-            .WithResumeState(resumeState)
-            .Build();
-        try
-        {
-            args.GroupedAddonRecords = await installer.BuildGroupedAddonRecordsAsync(args);
-            args.AnomalyRecord = installer.BuildAnomalyRecord(args);
-            installer.BuildSpecialRepoRecords(args);
-            await installer.InstallAsync(args);
-        }
-        catch
-        {
-            // Leave resume.txt so the next run can continue instead of re-downloading 40 GB.
-            _resume.Write(resumeState, gamma);
-            throw;
-        }
-        _resume.Delete(gamma);
-    }
-
-    private async Task<(Services.Steam.SteamSetupContext? Ctx, string Problem)> BuildSteamContextAsync(
-        Models.CliProfile p
-    )
-    {
-        Services.Steam.SteamInstallation? steam;
-        Services.Steam.CompatTool? tool;
-        try
-        {
-            steam = _steamLocator.Locate();
-            tool = steam is null ? null : _compatToolCatalog.PickBest(_compatToolCatalog.Scan(steam.Root));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return (null, $"could not read the Steam folder: {e.Message}");
-        }
-        if (steam is null)
-        {
-            return (null, "native Steam installation not found.");
-        }
-        var (ptOk, _) = await _protontricks.IsAvailableAsync();
-        if (!ptOk)
-        {
-            return (null, "protontricks not found (sudo pacman -S protontricks).");
-        }
-        if (tool is null)
-        {
-            return (null, "no Proton found in compatibilitytools.d (install proton-cachyos or GE-Proton).");
-        }
-        // ModOrganizer.exe existence is verified between the install and Steam phases.
-        return (
-            new Services.Steam.SteamSetupContext(
-                steam,
-                tool,
-                Services.Steam.SteamIntegrationService.DefaultAppName,
-                Path.GetFullPath(Path.Join(p.Gamma, "ModOrganizer.exe")),
-                Services.Steam.SteamIntegrationService.BuildLaunchOptions([p.Anomaly, p.Gamma, p.Cache])
-            ),
-            ""
-        );
-    }
-
-    private void ReportSteamStep(int index, Services.Steam.StepState state, string detail)
-    {
-        var name = Services.Steam.SteamIntegrationService.StepNames[index];
+        var name = SteamIntegrationService.StepNames[index];
         _log.Append(
             state switch
             {
-                Services.Steam.StepState.Running => $"Steam setup: {name}…",
-                Services.Steam.StepState.Ok => $"Steam setup: {name} ✅",
+                StepState.Running => $"Steam setup: {name}…",
+                StepState.Ok => $"Steam setup: {name} done",
                 _ => $"Steam setup: {name} FAILED — {detail}",
             }
         );
@@ -489,7 +354,7 @@ public partial class InstallViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            _log.Append("No active profile — create one in Settings first.");
+            _log.Append(Strings.NoActiveProfile);
             return;
         }
         if (!ValidateInstallInputs(p))
@@ -498,33 +363,9 @@ public partial class InstallViewModel : ViewModelBase
         }
         await _runner.RunAsync(
             "Anomaly install",
-            async (sp, ct) =>
-            {
-                sp.GetRequiredService<Stalker.Gamma.Models.StalkerGammaSettings>().UseAnomalyMirror =
-                    UseAnomalyMirror;
-                var factory = sp.GetRequiredService<IDownloadableRecordFactory>();
-                var progress = sp.GetRequiredService<GammaProgress>();
-                var anomalyInstaller = factory.CreateAnomalyRecord(p.Cache, p.Anomaly);
-                progress.TotalMods = 1;
-                await anomalyInstaller.DownloadAsync(ct);
-                await anomalyInstaller.ExtractAsync(ct);
-                // Mirror of the CLI's AnomalyInstallCmd.RestoreGammaFilesAsync: Anomaly's archive
-                // overwrites files GAMMA replaces (e.g. its executables); put GAMMA's back.
-                var restored = await Stalker.Gamma.GammaInstallerServices.SpecialRepos.StalkerGammaRepo
-                    .RestoreAnomalyPatchesAsync(
-                        p.Gamma,
-                        p.Anomaly,
-                        p.StalkerGammaRepoBranch,
-                        anomalyInstaller.ExtractedFiles,
-                        ct
-                    );
-                if (restored is { Count: > 0 })
-                {
-                    _log.Append(
-                        $"Put back {restored.Count} of GAMMA's files that Anomaly's archive replaced: {string.Join(", ", restored)}"
-                    );
-                }
-            }
+            (sp, ct) => _operations.InstallAnomalyAsync(sp, p, UseAnomalyMirror, ct),
+            OperationKind.AnomalyInstall,
+            useAnomalyMirror: UseAnomalyMirror
         );
     }
 
@@ -534,7 +375,7 @@ public partial class InstallViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            _log.Append("No active profile — create one in Settings first.");
+            _log.Append(Strings.NoActiveProfile);
             return;
         }
         CheckResultText = "Checking…";
@@ -572,7 +413,9 @@ public partial class InstallViewModel : ViewModelBase
                 {
                     _log.Append($"MISSING: {f}");
                 }
-            }
+            },
+            OperationKind.Maintenance,
+            usesEngine: false
         );
         if (result.Outcome != OperationOutcome.Succeeded)
         {
@@ -621,33 +464,12 @@ public partial class InstallViewModel : ViewModelBase
         }
     }
 
-    private void ApplyProgressBatch(IList<GammaProgress.GammaInstallProgressEventArgs> batch)
-    {
-        foreach (var e in batch)
-        {
-            if (string.IsNullOrEmpty(e.Name))
-            {
-                continue;
-            }
-            if (!_rowLookup.TryGetValue(e.Name, out var row))
-            {
-                row = new ModProgressRow { Name = e.Name };
-                _rowLookup[e.Name] = row;
-                ModRows.Add(row);
-            }
-            row.Phase = e.ProgressType.GetHumanReadableString();
-            row.IsIndeterminate = e.Progress is null;
-            row.Progress = e.Progress ?? 0;
-            row.Detail = e.GetHumanReadableProgress();
-        }
-    }
-
     [RelayCommand]
     private async Task BrowseOfflineListAsync(string? which)
     {
         if (which == "ModPackMaker")
         {
-            var picked = await PathPicker.PickFileAsync(
+            var picked = await _dialogs.PickFileAsync(
                 "Select modpack_maker_list.txt",
                 ModPackMakerPath ?? _settings.ActiveProfile?.Cache,
                 ".txt"
@@ -659,7 +481,7 @@ public partial class InstallViewModel : ViewModelBase
         }
         else
         {
-            var picked = await PathPicker.PickFileAsync(
+            var picked = await _dialogs.PickFileAsync(
                 "Select modlist.txt",
                 ModListPath ?? _settings.ActiveProfile?.Gamma,
                 ".txt"
@@ -674,7 +496,7 @@ public partial class InstallViewModel : ViewModelBase
     [RelayCommand]
     private void OpenGammaFolder()
     {
-        var (ok, message) = PathPicker.Reveal(_settings.ActiveProfile?.Gamma);
+        var (ok, message) = _dialogs.Reveal(_settings.ActiveProfile?.Gamma);
         if (!ok)
         {
             CheckResultText = message;
@@ -690,9 +512,9 @@ public partial class InstallViewModel : ViewModelBase
     private readonly SettingsService _settings;
     private readonly AnomalyService _anomalyService;
     private readonly LogService _log;
-    private readonly Services.Steam.SteamLocator _steamLocator;
-    private readonly Services.Steam.CompatToolCatalog _compatToolCatalog;
-    private readonly Services.Steam.SteamIntegrationService _steamIntegration;
-    private readonly Services.Steam.ProtontricksService _protontricks;
-    private readonly Dictionary<string, ModProgressRow> _rowLookup = [];
+    private readonly ProgressTracker _progress;
+    private readonly GammaOperations _operations;
+    private readonly SteamPreflightService _steamPreflight;
+    private readonly SteamIntegrationService _steamIntegration;
+    private readonly IDialogService _dialogs;
 }

@@ -12,7 +12,7 @@ using StalkerGamma.Gui.Utilities;
 
 namespace StalkerGamma.Gui.ViewModels;
 
-public partial class Mo2ProfilesViewModel : ViewModelBase
+public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
 {
     public ObservableCollection<string> Profiles { get; } = [];
 
@@ -28,11 +28,23 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
     [ObservableProperty]
     public partial string NewProfileName { get; set; } = "";
 
-    public Mo2ProfilesViewModel(SettingsService settings, Mo2ProfileService mo2Profiles, LogService log)
+    public Mo2ProfilesViewModel(
+        SettingsService settings,
+        Mo2ProfileService mo2Profiles,
+        LogService log,
+        IDialogService dialogs
+    )
     {
         _settings = settings;
         _mo2Profiles = mo2Profiles;
         _log = log;
+        _dialogs = dialogs;
+    }
+
+    public Task OnNavigatedToAsync(string? section)
+    {
+        Refresh();
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -97,7 +109,7 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            StatusText = "No active profile — create one in Settings first.";
+            StatusText = Strings.NoActiveProfile;
             return;
         }
         try
@@ -159,9 +171,11 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
             return;
         }
         if (
-            !await ConfirmDialog.ShowAsync(
+            !await _dialogs.ConfirmAsync(
                 "Delete MO2 profile",
-                $"Delete the MO2 profile '{SelectedProfile}' and its settings? This cannot be undone."
+                $"Delete the MO2 profile '{SelectedProfile}' and its settings? This cannot be undone.",
+                "Delete",
+                danger: true
             )
         )
         {
@@ -187,4 +201,5 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
     private readonly SettingsService _settings;
     private readonly Mo2ProfileService _mo2Profiles;
     private readonly LogService _log;
+    private readonly IDialogService _dialogs;
 }

@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -36,7 +35,7 @@ public partial class SetupStep(string name) : ObservableObject
         );
 }
 
-public partial class SteamSetupViewModel : ViewModelBase
+public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
 {
     public ObservableCollection<SetupStep> Steps { get; } =
     [
@@ -75,18 +74,14 @@ public partial class SteamSetupViewModel : ViewModelBase
     public SteamSetupViewModel(
         SettingsService settings,
         OperationRunner runner,
-        SteamLocator steamLocator,
-        CompatToolCatalog compatToolCatalog,
-        SteamIntegrationService steamIntegration,
-        ProtontricksService protontricks
+        SteamPreflightService preflight,
+        SteamIntegrationService steamIntegration
     )
     {
         _settings = settings;
         _runner = runner;
-        _steamLocator = steamLocator;
-        _compatToolCatalog = compatToolCatalog;
+        _preflight = preflight;
         _steamIntegration = steamIntegration;
-        _protontricks = protontricks;
         // An install (or a failed one-click Steam phase) changes what the requirements check
         // would say, so re-check next time the page is shown instead of showing a stale result.
         runner.Completed += (_, _) => _preflightRan = false;
@@ -98,6 +93,8 @@ public partial class SteamSetupViewModel : ViewModelBase
             }
         };
     }
+
+    public Task OnNavigatedToAsync(string? section) => EnsurePreflightAsync();
 
     /// <summary>Runs the requirement check the first time the page is shown, so it never opens blank.</summary>
     public async Task EnsurePreflightAsync()
@@ -126,32 +123,12 @@ public partial class SteamSetupViewModel : ViewModelBase
 
     private async Task RunPreflightAsync()
     {
-        var problems = new List<string>();
-        var infos = new List<string>();
-
-        _steam = _steamLocator.Locate();
-        if (_steam is null)
-        {
-            problems.Add("Native Steam installation not found (Flatpak Steam is not supported).");
-        }
-        else
-        {
-            infos.Add($"Steam: {_steam.Root} (user {_steam.UserId})");
-        }
-
-        var (ptOk, version) = await _protontricks.IsAvailableAsync();
-        if (ptOk)
-        {
-            infos.Add($"protontricks: {version}");
-        }
-        else
-        {
-            problems.Add("protontricks not found — install it (e.g. `sudo pacman -S protontricks`).");
-        }
+        var pf = await _preflight.CheckAsync(_settings.ActiveProfile, CancellationToken.None);
+        _lastPreflight = pf;
 
         var previousTool = SelectedTool;
         CompatTools.Clear();
-        foreach (var tool in _compatToolCatalog.Scan(_steam?.Root))
+        foreach (var tool in pf.Tools)
         {
             CompatTools.Add(tool);
         }
@@ -159,37 +136,9 @@ public partial class SteamSetupViewModel : ViewModelBase
         SelectedTool =
             CompatTools.FirstOrDefault(t => t.InternalName == previousTool?.InternalName)
             ?? CompatTools.FirstOrDefault();
-        if (SelectedTool is null)
-        {
-            problems.Add(
-                "No Proton found in compatibilitytools.d (install proton-cachyos or GE-Proton)."
-            );
-        }
-        else
-        {
-            infos.Add($"Proton: {SelectedTool.DisplayName}");
-        }
 
-        var p = _settings.ActiveProfile;
-        if (p is null)
-        {
-            problems.Add("No active profile — create one in Settings first.");
-        }
-        else
-        {
-            _mo2Exe = Path.GetFullPath(Path.Join(p.Gamma, "ModOrganizer.exe"));
-            if (File.Exists(_mo2Exe))
-            {
-                infos.Add($"MO2: {_mo2Exe}");
-            }
-            else
-            {
-                problems.Add($"ModOrganizer.exe not found at {_mo2Exe} — install GAMMA first.");
-            }
-        }
-
-        PreflightOk = problems.Count == 0;
-        PreflightText = string.Join("\n", problems.Concat(infos));
+        PreflightOk = pf.Ok;
+        PreflightText = string.Join("\n", pf.Problems.Concat(pf.Infos));
         foreach (var step in Steps)
         {
             step.Reset();
@@ -200,7 +149,7 @@ public partial class SteamSetupViewModel : ViewModelBase
     private async Task RunSetupAsync()
     {
         await PreflightAsync();
-        if (!PreflightOk || _steam is null || SelectedTool is null || _mo2Exe is null)
+        if (!PreflightOk || _lastPreflight is not { Steam: not null } pf || SelectedTool is null)
         {
             return;
         }
@@ -209,14 +158,7 @@ public partial class SteamSetupViewModel : ViewModelBase
             PreflightText = "Tick the confirmation checkbox first — Steam will be closed and restarted.";
             return;
         }
-        var p = _settings.ActiveProfile!;
-        var ctx = new SteamSetupContext(
-            _steam,
-            SelectedTool,
-            AppName,
-            _mo2Exe,
-            SteamIntegrationService.BuildLaunchOptions([p.Anomaly, p.Gamma, p.Cache])
-        );
+        var ctx = _preflight.ToContext(pf, SelectedTool, AppName, _settings.ActiveProfile!);
 
         var result = await _runner.RunAsync(
             "Steam setup",
@@ -225,7 +167,9 @@ public partial class SteamSetupViewModel : ViewModelBase
                     ctx,
                     (i, state, detail) => Dispatcher.UIThread.Post(() => Steps[i].Apply(state, detail)),
                     ct
-                )
+                ),
+            OperationKind.Steam,
+            usesEngine: false
         );
         if (result.Outcome == OperationOutcome.Succeeded)
         {
@@ -235,12 +179,9 @@ public partial class SteamSetupViewModel : ViewModelBase
     }
 
     private bool _preflightRan;
-    private SteamInstallation? _steam;
-    private string? _mo2Exe;
+    private SteamPreflight? _lastPreflight;
     private readonly SettingsService _settings;
     private readonly OperationRunner _runner;
-    private readonly SteamLocator _steamLocator;
-    private readonly CompatToolCatalog _compatToolCatalog;
+    private readonly SteamPreflightService _preflight;
     private readonly SteamIntegrationService _steamIntegration;
-    private readonly ProtontricksService _protontricks;
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:s="using:StalkerGamma.Gui.Services"
              xmlns:c="using:StalkerGamma.Gui.Controls"
              x:Class="StalkerGamma.Gui.Views.InstallView"
              x:DataType="vm:InstallViewModel">
@@ -153,7 +154,7 @@
                     <DataGridTextColumn Header="PHASE" Binding="{Binding Phase}" Width="100"/>
                     <DataGridTemplateColumn Header="PROGRESS" Width="200">
                         <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="vm:ModProgressRow">
+                            <DataTemplate x:DataType="s:ModProgressRow">
                                 <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
                                              IsIndeterminate="{Binding IsIndeterminate}"
                                              Margin="12,0"/>

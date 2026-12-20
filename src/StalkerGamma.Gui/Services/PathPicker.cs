@@ -9,8 +9,9 @@ using Avalonia.Platform.Storage;
 namespace StalkerGamma.Gui.Services;
 
 /// <summary>
-/// Native folder/file pickers for the path fields, plus "reveal in file manager". Static like
-/// <see cref="ConfirmDialog"/>: the pickers need the main window and there is only ever one.
+/// Native folder/file pickers for the path fields, plus "reveal in file manager". Static: the
+/// pickers need the main window and there is only ever one. View models use these through
+/// <see cref="IDialogService"/>.
 /// </summary>
 public static class PathPicker
 {
@@ -43,23 +44,12 @@ public static class PathPicker
         {
             return null;
         }
-        var types = new List<FilePickerFileType>();
-        if (extensions.Length > 0)
-        {
-            types.Add(
-                new FilePickerFileType(string.Join(", ", extensions))
-                {
-                    Patterns = Array.ConvertAll(extensions, e => $"*{e}"),
-                }
-            );
-        }
-        types.Add(FilePickerFileTypes.All);
         var picked = await window.StorageProvider.OpenFilePickerAsync(
             new FilePickerOpenOptions
             {
                 Title = title,
                 AllowMultiple = false,
-                FileTypeFilter = types,
+                FileTypeFilter = FileTypes(extensions),
                 SuggestedStartLocation = await NearestExistingFolderAsync(
                     window,
                     string.IsNullOrWhiteSpace(startAt) ? null : Path.GetDirectoryName(startAt)
@@ -97,11 +87,36 @@ public static class PathPicker
         }
     }
 
+    /// <summary>Returns the chosen path to save to, or null if the user cancelled.</summary>
+    public static async Task<string?> PickSaveFileAsync(
+        string title,
+        string suggestedName,
+        string? startAt,
+        params string[] extensions
+    )
+    {
+        if (MainWindow() is not { } window)
+        {
+            return null;
+        }
+        var picked = await window.StorageProvider.SaveFilePickerAsync(
+            new FilePickerSaveOptions
+            {
+                Title = title,
+                SuggestedFileName = suggestedName,
+                DefaultExtension = extensions.Length > 0 ? extensions[0].TrimStart('.') : null,
+                FileTypeChoices = FileTypes(extensions),
+                SuggestedStartLocation = await NearestExistingFolderAsync(window, startAt),
+            }
+        );
+        return picked?.TryGetLocalPath();
+    }
+
     /// <summary>
     /// Target directories usually do not exist yet (that is the point of installing), so walk up
     /// to the closest ancestor that does — otherwise the picker opens at an arbitrary default.
     /// </summary>
-    private static async Task<IStorageFolder?> NearestExistingFolderAsync(
+    public static async Task<IStorageFolder?> NearestExistingFolderAsync(
         Window window,
         string? startAt
     )
@@ -120,7 +135,24 @@ public static class PathPicker
         return null;
     }
 
-    private static Window? MainWindow() =>
+    private static List<FilePickerFileType> FileTypes(string[] extensions)
+    {
+        var types = new List<FilePickerFileType>();
+        if (extensions.Length > 0)
+        {
+            types.Add(
+                new FilePickerFileType(string.Join(", ", extensions))
+                {
+                    Patterns = Array.ConvertAll(extensions, e => $"*{e}"),
+                }
+            );
+        }
+        types.Add(FilePickerFileTypes.All);
+        return types;
+    }
+
+    /// <summary>The app's main window, or null before it exists (and in tests without one).</summary>
+    public static Window? MainWindow() =>
         Avalonia.Application.Current?.ApplicationLifetime
         is IClassicDesktopStyleApplicationLifetime desktop
             ? desktop.MainWindow

@@ -1,13 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
-using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stalker.Gamma.GammaInstallerServices;
+using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
 
 namespace StalkerGamma.Gui.ViewModels;
@@ -20,6 +21,7 @@ namespace StalkerGamma.Gui.ViewModels;
 public sealed record NavItem(
     string Name,
     string Icon,
+    PageKey Key,
     ViewModelBase Page,
     string Hint = "",
     bool LockDuringRun = false
@@ -27,6 +29,19 @@ public sealed record NavItem(
 {
     public Avalonia.Media.Geometry Geometry { get; } = Avalonia.Media.Geometry.Parse(Icon);
 }
+
+/// <summary>A button on an alert banner.</summary>
+public sealed record AlertActionItem(string Label, IRelayCommand Command, bool Primary);
+
+/// <summary>An <see cref="AppAlert"/> ready for the shell's banner list.</summary>
+public sealed record AlertItem(
+    AlertSeverity Severity,
+    string Title,
+    string Message,
+    IReadOnlyList<AlertActionItem> Actions,
+    bool Dismissible,
+    IRelayCommand Dismiss
+);
 
 internal static class NavIcons
 {
@@ -44,18 +59,29 @@ internal static class NavIcons
 
 public partial class MainViewModel : ViewModelBase
 {
+    public const string DependencyAlertId = "missing-dependency";
+    public const string SettingsAlertId = "settings-file";
+
     public ObservableCollection<NavItem> NavItems { get; }
     public ObservableCollection<string> LogLines { get; } = [];
 
+    /// <summary>App-wide banners shown above every page.</summary>
+    public ObservableCollection<AlertItem> Alerts { get; } = [];
+
+    /// <summary>The rail's highlighted entry; changing it asks to move to that page.</summary>
+    [ObservableProperty]
+    public partial NavItem? SelectedNavItem { get; set; }
+
+    /// <summary>The page shown, which lags <see cref="SelectedNavItem"/> while leaving is confirmed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPageLocked))]
-    public partial NavItem? SelectedNavItem { get; set; }
+    public partial NavItem? CurrentNavItem { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPageLocked))]
     public partial bool IsBusy { get; set; }
 
-    public bool IsPageLocked => IsBusy && SelectedNavItem?.LockDuringRun == true;
+    public bool IsPageLocked => IsBusy && CurrentNavItem?.LockDuringRun == true;
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "Ready";
@@ -78,25 +104,46 @@ public partial class MainViewModel : ViewModelBase
         SettingsViewModel settings,
         SteamSetupViewModel steamSetup,
         OperationRunner runner,
-        UtilitiesReadyService utilitiesReady,
+        IUtilitiesReady utilitiesReady,
         LogService log,
-        GammaProgress gammaProgress
+        GammaProgress gammaProgress,
+        NavigationService navigation,
+        AppAlertsService alerts,
+        SettingsService settingsService,
+        IDialogService dialogs
     )
     {
         _runner = runner;
         _log = log;
+        _navigation = navigation;
+        _alerts = alerts;
+        _dialogs = dialogs;
         NavItems =
         [
             // Ordered by a newcomer's journey: install → play via Steam → keep updated → tinker.
-            new NavItem("INSTALL", NavIcons.Install, install, "Start here"),
-            new NavItem("STEAM", NavIcons.Steam, steamSetup, "Add to Steam & play"),
-            new NavItem("UPDATES", NavIcons.Updates, updates, "Get the latest GAMMA"),
-            new NavItem("MODS", NavIcons.Mods, mods, "Turn mods on or off", LockDuringRun: true),
-            new NavItem("MO2 PROFILES", NavIcons.Profiles, profiles, "Mod Organizer profiles", LockDuringRun: true),
-            new NavItem("SETTINGS", NavIcons.Settings, settings, "Folders & downloads", LockDuringRun: true),
+            new NavItem("INSTALL", NavIcons.Install, PageKey.Install, install, "Start here"),
+            new NavItem("STEAM", NavIcons.Steam, PageKey.Steam, steamSetup, "Add to Steam & play"),
+            new NavItem("UPDATES", NavIcons.Updates, PageKey.Updates, updates, "Get the latest GAMMA"),
+            new NavItem("MODS", NavIcons.Mods, PageKey.Mods, mods, "Turn mods on or off", LockDuringRun: true),
+            new NavItem(
+                "MO2 PROFILES",
+                NavIcons.Profiles,
+                PageKey.Mo2Profiles,
+                profiles,
+                "Mod Organizer profiles",
+                LockDuringRun: true
+            ),
+            new NavItem(
+                "SETTINGS",
+                NavIcons.Settings,
+                PageKey.Settings,
+                settings,
+                "Folders & downloads",
+                LockDuringRun: true
+            ),
         ];
-        SelectedNavItem = NavItems[0];
-
+        navigation.SetHost(ShowPageAsync);
+        alerts.Alerts.CollectionChanged += (_, _) => SyncAlerts();
         log.LineAdded += line =>
             Dispatcher.UIThread.Post(() =>
             {
@@ -135,7 +182,7 @@ public partial class MainViewModel : ViewModelBase
                 {
                     OperationOutcome.Succeeded => $"{name}: done",
                     OperationOutcome.Cancelled => $"{name}: cancelled",
-                    _ => $"{name}: failed — {result.Error?.Message}",
+                    _ => $"{name} failed: {result.Friendly?.Title ?? result.Error?.Message}",
                 };
                 if (result.Outcome == OperationOutcome.Failed)
                 {
@@ -175,9 +222,151 @@ public partial class MainViewModel : ViewModelBase
         var (ready, reason) = utilitiesReady.Check();
         if (!ready)
         {
-            StatusText = "Missing dependencies — see log";
+            StatusText = "A required component is missing";
             log.Append($"Dependency check failed:\n{reason}");
-            LogPaneOpen = true;
+            ShowDependencyAlert(reason);
+        }
+        ShowSettingsAlert(settingsService);
+
+        _ = navigation.NavigateAsync(PageKey.Install);
+    }
+
+    partial void OnSelectedNavItemChanged(NavItem? value)
+    {
+        if (_syncingSelection || value is null || value == CurrentNavItem)
+        {
+            return;
+        }
+        _ = _navigation.NavigateAsync(value.Key);
+    }
+
+    /// <summary>The navigation host: asks the current page before leaving, then shows the new one.</summary>
+    private async Task<bool> ShowPageAsync(PageKey page, string? section)
+    {
+        var target = NavItems.FirstOrDefault(n => n.Key == page);
+        if (target is null)
+        {
+            _log.AppendFileOnly($"There's no {page} page in this version.");
+            SelectWithoutNavigating(CurrentNavItem);
+            return false;
+        }
+        if (CurrentNavItem is { Page: IPageViewModel leaving } current && current != target)
+        {
+            bool leave;
+            try
+            {
+                leave = await leaving.ConfirmLeaveAsync();
+            }
+            catch (Exception e)
+            {
+                _log.Append($"Error while leaving {current.Name}: {e.Message}");
+                leave = true;
+            }
+            if (!leave)
+            {
+                SelectWithoutNavigating(current);
+                return false;
+            }
+        }
+        CurrentNavItem = target;
+        SelectWithoutNavigating(target);
+        if (target.Page is IPageViewModel arriving)
+        {
+            try
+            {
+                await arriving.OnNavigatedToAsync(section);
+            }
+            catch (Exception e)
+            {
+                _log.Append($"Error while opening {target.Name}: {e.Message}");
+                _log.AppendFileOnly(e.ToString());
+            }
+        }
+        return true;
+    }
+
+    private void SelectWithoutNavigating(NavItem? item)
+    {
+        _syncingSelection = true;
+        try
+        {
+            SelectedNavItem = item;
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    private void ShowDependencyAlert(string reason)
+    {
+        var firstLine = reason.Split('\n', 2)[0].Trim();
+        _alerts.Set(
+            new AppAlert(
+                DependencyAlertId,
+                AlertSeverity.Danger,
+                "A required component is missing",
+                firstLine,
+                [
+                    new AlertAction("Copy details", () => _ = _dialogs.CopyTextAsync(reason)),
+                    new AlertAction("Show details", () => LogPaneOpen = true, Primary: true),
+                ],
+                Dismissible: true
+            )
+        );
+    }
+
+    private void ShowSettingsAlert(SettingsService settings)
+    {
+        switch (settings.LoadStatus)
+        {
+            case SettingsLoadStatus.Corrupt:
+                var backup = settings.CorruptBackupPath;
+                _alerts.Set(
+                    new AppAlert(
+                        SettingsAlertId,
+                        AlertSeverity.Warning,
+                        "Your settings file was damaged",
+                        backup is null
+                            ? "settings.json couldn't be read, so the app started with empty settings."
+                            : $"settings.json couldn't be read, so the app started with empty settings. The damaged file was kept as {backup}.",
+                        backup is null ? [] : [new AlertAction("Show file", () => _dialogs.Reveal(backup))],
+                        Dismissible: true
+                    )
+                );
+                break;
+            case SettingsLoadStatus.Unreadable:
+                var command = $"sudo chown \"$USER\" '{settings.SettingsPath}'";
+                _alerts.Set(
+                    new AppAlert(
+                        SettingsAlertId,
+                        AlertSeverity.Danger,
+                        "Settings can't be saved",
+                        $"{Strings.SettingsReadOnly} This usually means it belongs to another user. Run: {command}",
+                        [new AlertAction("Copy command", () => _ = _dialogs.CopyTextAsync(command), Primary: true)],
+                        Dismissible: false
+                    )
+                );
+                break;
+        }
+    }
+
+    private void SyncAlerts()
+    {
+        Alerts.Clear();
+        foreach (var alert in _alerts.Alerts)
+        {
+            var id = alert.Id;
+            Alerts.Add(
+                new AlertItem(
+                    alert.Severity,
+                    alert.Title,
+                    alert.Message,
+                    [.. alert.Actions.Select(a => new AlertActionItem(a.Label, new RelayCommand(a.Run), a.Primary))],
+                    alert.Dismissible,
+                    new RelayCommand(() => _alerts.Remove(id))
+                )
+            );
         }
     }
 
@@ -191,16 +380,10 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task CopyLogAsync()
     {
-        if (
-            Avalonia.Application.Current?.ApplicationLifetime
-                is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
-            || desktop.MainWindow?.Clipboard is not { } clipboard
-        )
+        if (await _dialogs.CopyTextAsync(string.Join('\n', LogLines)))
         {
-            return;
+            StatusText = $"Copied {LogLines.Count} log line(s) to the clipboard";
         }
-        await clipboard.SetValueAsync(DataFormat.Text, string.Join('\n', LogLines));
-        StatusText = $"Copied {LogLines.Count} log line(s) to the clipboard";
     }
 
     [RelayCommand]
@@ -209,10 +392,14 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenLogFile()
     {
-        var (ok, message) = PathPicker.Reveal(_log.LogFilePath);
+        var (ok, message) = _dialogs.Reveal(_log.LogFilePath);
         StatusText = ok ? $"Log folder: {message}" : message;
     }
 
     private readonly OperationRunner _runner;
     private readonly LogService _log;
+    private readonly NavigationService _navigation;
+    private readonly AppAlertsService _alerts;
+    private readonly IDialogService _dialogs;
+    private bool _syncingSelection;
 }

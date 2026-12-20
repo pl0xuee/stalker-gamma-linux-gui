@@ -1,61 +1,94 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace StalkerGamma.Gui.Services;
 
-/// <summary>Minimal modal yes/cancel dialog for destructive actions.</summary>
+/// <summary>One button in a <see cref="ConfirmDialog"/>.</summary>
+/// <param name="Classes">Button style classes, e.g. "accent" or "danger".</param>
+public sealed record DialogButton(string Label, string? Classes = null);
+
+/// <summary>
+/// Small modal dialog drawn with the Zone tokens: a title, a message and a row of buttons.
+/// Used through <see cref="IDialogService"/>.
+/// </summary>
 public static class ConfirmDialog
 {
-    public static async Task<bool> ShowAsync(string title, string message)
+    /// <summary>
+    /// Shows the dialog over <paramref name="owner"/> and returns the index of the button pressed,
+    /// or null when it was closed another way. Escape closes it; Enter presses
+    /// <paramref name="defaultIndex"/>.
+    /// </summary>
+    public static async Task<int?> ShowAsync(
+        Window owner,
+        string title,
+        string message,
+        IReadOnlyList<DialogButton> buttons,
+        int defaultIndex
+    )
     {
-        if (
-            Avalonia.Application.Current?.ApplicationLifetime
-                is not IClassicDesktopStyleApplicationLifetime desktop
-            || desktop.MainWindow is null
-        )
-        {
-            return false;
-        }
-
         var dialog = new Window
         {
             Title = title,
-            Width = 420,
+            Width = 460,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
+            ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = new SolidColorBrush(Color.Parse("#161C18")),
         };
-
-        var confirm = new Button
+        if (owner.TryFindResource("Brush.Card", owner.ActualThemeVariant, out var card) && card is IBrush brush)
         {
-            Content = "Delete",
-            Classes = { "accent" },
-        };
-        confirm.Click += (_, _) => dialog.Close(true);
-        var cancel = new Button { Content = "Cancel" };
-        cancel.Click += (_, _) => dialog.Close(false);
+            dialog.Background = brush;
+        }
 
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            var index = i;
+            var button = new Button { Content = buttons[i].Label, IsDefault = i == defaultIndex };
+            if (!string.IsNullOrEmpty(buttons[i].Classes))
+            {
+                button.Classes.AddRange(buttons[i].Classes!.Split(' ', System.StringSplitOptions.RemoveEmptyEntries));
+            }
+            button.Click += (_, _) => dialog.Close(index);
+            row.Children.Add(button);
+        }
+        dialog.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                dialog.Close(null);
+                e.Handled = true;
+            }
+        };
+
+        var heading = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap };
+        heading.Classes.Add("title");
+        var body = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
+        body.Classes.Add("body");
         dialog.Content = new StackPanel
         {
-            Margin = new Avalonia.Thickness(20),
+            Margin = new Thickness(24),
             Spacing = 16,
-            Children =
+            Children = { heading, body, row },
+        };
+        dialog.Opened += (_, _) =>
+        {
+            if (defaultIndex >= 0 && defaultIndex < row.Children.Count)
             {
-                new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Children = { cancel, confirm },
-                },
-            },
+                row.Children[defaultIndex].Focus();
+            }
         };
 
-        return await dialog.ShowDialog<bool?>(desktop.MainWindow) == true;
+        return await dialog.ShowDialog<int?>(owner);
     }
 }

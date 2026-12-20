@@ -19,7 +19,7 @@ namespace StalkerGamma.Gui.ViewModels;
 
 public sealed record UpdateRow(string Status, string AddonName, string OldVersion, string NewVersion);
 
-public partial class UpdatesViewModel : ViewModelBase
+public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
 {
     public ObservableCollection<UpdateRow> Updates { get; } = [];
 
@@ -50,7 +50,9 @@ public partial class UpdatesViewModel : ViewModelBase
         SettingsService settings,
         GetRemoteGitRepoCommit getRemoteGitRepoCommit,
         LogService log,
-        ResumeService resume
+        ResumeService resume,
+        GammaOperations operations,
+        UpdateStatusService updateStatus
     )
     {
         _resume = resume;
@@ -58,7 +60,15 @@ public partial class UpdatesViewModel : ViewModelBase
         _settings = settings;
         _getRemoteGitRepoCommit = getRemoteGitRepoCommit;
         _log = log;
+        _operations = operations;
+        _updateStatus = updateStatus;
         runner.Completed += (_, _) => Dispatcher.UIThread.Post(RefreshResume);
+    }
+
+    public Task OnNavigatedToAsync(string? section)
+    {
+        RefreshResume();
+        return Task.CompletedTask;
     }
 
     public void RefreshResume()
@@ -95,7 +105,7 @@ public partial class UpdatesViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            _log.Append("No active profile — create one in Settings first.");
+            _log.Append(Strings.NoActiveProfile);
             return;
         }
         if (_runner.IsBusy)
@@ -104,6 +114,7 @@ public partial class UpdatesViewModel : ViewModelBase
         }
         Updates.Clear();
         SummaryText = "Checking…";
+        _updateStatus.ReportGammaCheckStarted();
         var result = await _runner.RunAsync(
             "Update check",
             async (sp, ct) =>
@@ -138,12 +149,17 @@ public partial class UpdatesViewModel : ViewModelBase
                     SummaryText = diffs.Count > 0
                         ? $"{diffs.Count} update(s) available"
                         : "No updates found";
+                    _updateStatus.ReportGammaChecked(diffs.Count);
                 });
-            }
+            },
+            OperationKind.UpdateCheck
         );
         if (result.Outcome != OperationOutcome.Succeeded)
         {
             SummaryText = "Check failed — see log";
+            _updateStatus.ReportGammaCheckFailed(
+                result.Friendly is { } f ? $"{f.Title}. {f.Message}" : "The check was cancelled."
+            );
         }
     }
 
@@ -155,7 +171,7 @@ public partial class UpdatesViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            _log.Append("No active profile — create one in Settings first.");
+            _log.Append(Strings.NoActiveProfile);
             return;
         }
         // Applying on top of a half-finished install would delete its resume.txt and report
@@ -167,49 +183,29 @@ public partial class UpdatesViewModel : ViewModelBase
             _log.Append(SummaryText);
             return;
         }
-        var gamma = p.Gamma;
+        // A resumed run continues with the choices it started with.
+        var options =
+            (resume ? _resume.LoadRunOptions(p.Gamma)?.Update : null)
+            ?? new UpdateRunOptions(
+                PreserveUserSettings,
+                PreserveMcmSettings,
+                UseGitRepoMirror: false,
+                AutoRetry: true,
+                DownloadThreads: null,
+                Minimal
+            );
         var result = await _runner.RunAsync(
             resume ? "Resume update" : "Update apply",
-            async (sp, ct) =>
-            {
-                var installer = sp.GetRequiredService<IGammaInstaller>();
-                var settings = sp.GetRequiredService<StalkerGammaSettings>();
-                var resumeState = await _resume.LoadAsync(
-                    resume,
-                    gamma,
-                    ResumeService.UpdateApplyCommand,
-                    ct
-                );
-                var updateArgs = GammaInstallerArgs
-                    .Create(p.Anomaly, gamma, p.Cache)
-                    .WithCancellationToken(ct)
-                    .WithMo2Profile(p.Mo2Profile)
-                    .WithMinimal(Minimal)
-                    .WithPreserveUserLtx(PreserveUserSettings)
-                    .WithPreserveMcmSettings(PreserveMcmSettings)
-                    .WithUseStalkerGammaServerUrl(settings.StalkerGammaServerUrl)
-                    .WithResumeState(resumeState)
-                    .Build();
-                try
-                {
-                    updateArgs.GroupedAddonRecords =
-                        await installer.BuildUpdateGroupedAddonRecordsAsync(updateArgs);
-                    // Update-specific: only re-extracts the git repo files that actually changed.
-                    installer.BuildUpdateSpecialRepoRecords(updateArgs);
-                    await installer.InstallAsync(updateArgs);
-                }
-                catch
-                {
-                    _resume.Write(resumeState, gamma);
-                    throw;
-                }
-                _resume.Delete(gamma);
-            }
+            (sp, ct) => _operations.ApplyUpdatesAsync(sp, p, options, resume, ct),
+            OperationKind.Update,
+            options.DownloadThreads,
+            useGitRepoMirror: options.UseGitRepoMirror
         );
         if (result.Outcome == OperationOutcome.Succeeded)
         {
             SummaryText = "Updates applied";
             Updates.Clear();
+            _updateStatus.ReportUpdatesApplied();
         }
     }
 
@@ -347,4 +343,6 @@ public partial class UpdatesViewModel : ViewModelBase
     private readonly SettingsService _settings;
     private readonly GetRemoteGitRepoCommit _getRemoteGitRepoCommit;
     private readonly LogService _log;
+    private readonly GammaOperations _operations;
+    private readonly UpdateStatusService _updateStatus;
 }

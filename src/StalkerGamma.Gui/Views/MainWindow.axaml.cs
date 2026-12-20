@@ -1,11 +1,25 @@
 using System.Collections.Specialized;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
+using StalkerGamma.Gui.Controls;
+using StalkerGamma.Gui.Services;
 using StalkerGamma.Gui.ViewModels;
 
 namespace StalkerGamma.Gui.Views;
 
 public partial class MainWindow : Window
 {
+    public static readonly IValueConverter AlertSeverityToCallout = new FuncValueConverter<AlertSeverity, CalloutSeverity>(
+        severity =>
+            severity switch
+            {
+                AlertSeverity.Danger => CalloutSeverity.Danger,
+                AlertSeverity.Warning => CalloutSeverity.Warning,
+                AlertSeverity.Success => CalloutSeverity.Success,
+                _ => CalloutSeverity.Info,
+            }
+    );
+
     public MainWindow()
     {
         InitializeComponent();
