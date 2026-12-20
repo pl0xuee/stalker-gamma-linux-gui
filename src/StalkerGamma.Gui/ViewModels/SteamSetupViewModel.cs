@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StalkerGamma.Gui.Controls;
 using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
+using StalkerGamma.Gui.Services.Shell;
 using StalkerGamma.Gui.Services.Steam;
 
 namespace StalkerGamma.Gui.ViewModels;
@@ -121,7 +122,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         GameProcessService gameProcess,
         IDialogService dialogs,
         NavigationService navigation,
-        IServiceProvider services
+        ActivityLog activityLog
     )
     {
         _settings = settings;
@@ -138,7 +139,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         _gameProcess = gameProcess;
         _dialogs = dialogs;
         _navigation = navigation;
-        _services = services;
+        _activityLog = activityLog;
 
         Renderers = RendererOptions(hasAvx: true);
         SelectedRenderer = Renderers[0];
@@ -493,7 +494,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     private void OpenInstall() => _navigation.Navigate(PageKey.Install);
 
     [RelayCommand]
-    private void ShowLog() => _services.GetRequiredService<MainViewModel>().LogPaneOpen = true;
+    private void ShowLog() => _activityLog.Show();
 
     [RelayCommand]
     private async Task CopyFailureAsync() => await _dialogs.CopyTextAsync(_failureDetail);
@@ -1496,5 +1497,5 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     private readonly GameProcessService _gameProcess;
     private readonly IDialogService _dialogs;
     private readonly NavigationService _navigation;
-    private readonly IServiceProvider _services;
+    private readonly ActivityLog _activityLog;
 }

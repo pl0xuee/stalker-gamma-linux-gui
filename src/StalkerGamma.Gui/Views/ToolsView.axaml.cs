@@ -69,7 +69,7 @@ public partial class ToolsView : UserControl
     {
         if (TopLevel.GetTopLevel(this)?.DataContext is MainViewModel shell)
         {
-            shell.LogPaneOpen = true;
+            shell.Log.Show();
         }
     }
 
