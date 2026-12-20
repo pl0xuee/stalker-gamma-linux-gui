@@ -76,7 +76,7 @@ The side menu follows the order you'll use it.
 ### Mods and MO2 Profiles
 
 - Turn mods on or off, filter the list, and choose which Mod Organizer profile you're editing.
-- **Remove from profile** takes a mod off the list; **Delete files from disk…** removes it for
+- **Remove from profile** takes a mod off the list; **Delete files…** removes its folder for
   good and tells you which other profiles still use it.
 - While Mod Organizer is running, nothing here writes to its files, because MO2 would overwrite
   the changes when it closes. Close MO2 first and the page unlocks.
@@ -85,7 +85,7 @@ The side menu follows the order you'll use it.
 
 ### Tools
 
-- **Verify Anomaly files** and **Verify GAMMA** (missing mods, damaged downloads, a wrong game
+- **Verify Anomaly** and **Verify GAMMA** (missing mods, damaged downloads, a wrong game
   path in Mod Organizer), with a repair for what they find.
 - **Backups** of your saves and settings: back up now, restore (your current saves are backed up
   first), and keep the last N.

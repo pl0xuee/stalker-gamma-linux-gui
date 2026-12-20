@@ -9,9 +9,9 @@ matching version's section as the GitHub release notes, so keep the headings as 
 - **PLAY page.** The app now opens on PLAY once GAMMA is installed. One button does the next
   thing: **Install GAMMA**, **Resume install**, **Add to Steam** or **Play** (through Steam, with
   the Proton you picked). Cards show the installed version, waiting updates, the Steam shortcut
-  and Proton, and disk use, with a warning under 20 GB free. A crash from the last two weeks gets
-  its own card with **Copy for Discord**, and shortcuts open the GAMMA, Anomaly, saves and
-  Proton prefix folders.
+  and Proton (with **Repair** when Windows components are missing), and disk use, with a warning
+  under 20 GB free. A crash from the last two weeks gets its own card with **Copy for Discord**,
+  and shortcuts open the GAMMA, Anomaly, saves and Proton prefix folders.
 - **Tools page.** Everything for looking after an install in one place:
   - **Verify Anomaly** and **Verify GAMMA** (missing mods, damaged downloads, a wrong game path
     in Mod Organizer), with a repair for what they find.
@@ -22,8 +22,9 @@ matching version's section as the GitHub release notes, so keep the headings as 
     or on a PC without internet (Install > Advanced > Install source > Offline archive).
   - Purge the shader cache and delete ReShade, moved here from Install.
 - **Background update checks.** GAMMA updates are checked every 6 hours and app updates every
-  24 hours, only while nothing else runs. The number waiting shows on the Updates menu entry.
-  Turn it off in Settings.
+  24 hours, only while nothing else runs. The number waiting shows on the Updates menu entry,
+  and a new app release can be installed from its alert with **Update & restart**. Turn the checks
+  off in Settings.
 - **What's new** on the Updates page lists the GAMMA changes since your install before you apply
   them. **Back up saves first** makes a backup before an update starts, and an update that
   stopped part way can be resumed.
@@ -92,6 +93,9 @@ matching version's section as the GitHub release notes, so keep the headings as 
 - A `settings.json` written by a newer CLI keeps the keys this app doesn't know. A damaged one is
   backed up before it's replaced, and one that can't be read is never overwritten.
 - Two settings saves close together could leave the older one on disk.
+- Turning a mod on or off no longer writes back a mod list an install or update changed since the
+  Mods page loaded it. Toggles edit the file as it is on disk, and Mods and MO2 Profiles reload
+  when a run ends.
 - Pruning old archives keeps every Mod Organizer archive, and the game path check accepts Mod
   Organizer's paths whether their backslashes are doubled or not.
 
