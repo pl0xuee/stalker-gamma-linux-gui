@@ -4,7 +4,11 @@ namespace StalkerGamma.Gui.Tests.Updates;
 
 public sealed class RelativeTimeTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
+    // Local times: the date shown is the local one, so UTC inputs would change day east of UTC+11.
+    private static readonly DateTimeOffset Now = Local(2026, 6, 15);
+
+    private static DateTimeOffset Local(int year, int month, int day) =>
+        new(new DateTime(year, month, day, 12, 0, 0, DateTimeKind.Local));
 
     [Theory]
     [InlineData(0, "just now")]
@@ -22,11 +26,8 @@ public sealed class RelativeTimeTests
     [Fact]
     public void AWeekOrMore_ShowsTheDate()
     {
-        Assert.Equal("on May 1", RelativeTime.Ago(new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero), Now));
-        Assert.Equal(
-            "on Dec 3, 2025",
-            RelativeTime.Ago(new DateTimeOffset(2025, 12, 3, 12, 0, 0, TimeSpan.Zero), Now)
-        );
+        Assert.Equal("on 1 May", RelativeTime.Ago(Local(2026, 5, 1), Now));
+        Assert.Equal("on 3 Dec 2025", RelativeTime.Ago(Local(2025, 12, 3), Now));
     }
 
     [Fact]

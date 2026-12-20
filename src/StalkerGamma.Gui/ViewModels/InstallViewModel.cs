@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -1048,7 +1047,7 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
         var state = _installState.Current;
         InstalledText = state.GammaCommitShort is { } commit
             ? state.GammaCommitDate is { } date
-                ? $"Version {commit} from {date.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}, in {GammaPathDisplay}."
+                ? $"Version {commit} from {DateFormat.Date(date)}, in {GammaPathDisplay}."
                 : $"Version {commit}, in {GammaPathDisplay}."
             : $"In {GammaPathDisplay}.";
         var running = _runner.IsBusy && _runner.CurrentKind is OperationKind.Install or OperationKind.AnomalyInstall;

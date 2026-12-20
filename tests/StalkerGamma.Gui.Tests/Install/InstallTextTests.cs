@@ -70,7 +70,7 @@ public sealed class InstallTextTests
         };
 
         Assert.Equal(
-            "One-click install · minimal · offline · 1 other option · started Dec 18, 2:05 PM",
+            "One-click install · minimal · offline · 1 other option · started 18 Dec at 14:05",
             InstallText.ResumeDescription(run, TimeZoneInfo.Utc)
         );
     }

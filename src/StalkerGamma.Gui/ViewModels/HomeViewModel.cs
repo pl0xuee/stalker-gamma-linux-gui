@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -374,7 +373,7 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
         {
             { GammaInstalled: true, GammaCommitShort: { } sha, GammaCommitDate: { } date } => new(
                 sha,
-                $"Committed {FormatDate(date)}",
+                $"Committed {DateFormat.Date(date)}",
                 true
             ),
             { GammaInstalled: true, GammaCommitShort: { } sha } => new(sha, "Commit date unknown", true),
@@ -480,17 +479,7 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
     }
 
     /// <summary>"today at 21:04", "yesterday at 21:04", "3 Mar at 21:04", or with the year when it isn't this year.</summary>
-    internal static string When(DateTimeOffset at, DateTimeOffset now)
-    {
-        var local = at.ToLocalTime();
-        var today = now.ToLocalTime().Date;
-        var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
-        var day = local.Date == today ? "Today"
-            : local.Date == today.AddDays(-1) ? "Yesterday"
-            : local.Year == today.Year ? local.ToString("d MMM", CultureInfo.InvariantCulture)
-            : local.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-        return $"{day} at {time}";
-    }
+    internal static string When(DateTimeOffset at, DateTimeOffset now) => DateFormat.When(at, now);
 
     /// <summary><paramref name="path"/> with the home folder written as ~.</summary>
     internal static string Tilde(string path, string home)
@@ -501,9 +490,6 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
         }
         return path;
     }
-
-    private static string FormatDate(DateTimeOffset date) =>
-        date.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
     private async Task RefreshAsync()
     {

@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace StalkerGamma.Gui.Services.Updates;
 
@@ -30,9 +29,7 @@ public static class RelativeTime
         {
             return $"{days} days ago";
         }
-        var local = then.ToLocalTime();
-        return local.Year == now.ToLocalTime().Year
-            ? $"on {local.ToString("MMM d", CultureInfo.InvariantCulture)}"
-            : $"on {local.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
+        var local = then.ToLocalTime().DateTime;
+        return local.Year == now.ToLocalTime().Year ? $"on {DateFormat.DayAndMonth(local)}" : $"on {DateFormat.Date(local)}";
     }
 }

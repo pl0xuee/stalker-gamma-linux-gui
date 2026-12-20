@@ -135,8 +135,8 @@ public static class InstallText
         }
         if (run is { StartedUtc: var started } && started != default)
         {
-            var local = TimeZoneInfo.ConvertTime(started, zone);
-            parts.Add("started " + local.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture));
+            var local = TimeZoneInfo.ConvertTime(started, zone).DateTime;
+            parts.Add($"started {DateFormat.DayAndMonth(local)} at {DateFormat.Time(local)}");
         }
         return string.Join(" · ", parts);
     }

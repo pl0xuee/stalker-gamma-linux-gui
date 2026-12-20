@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -63,7 +62,7 @@ public static class Mo2ProfileFolders
 
     /// <summary>"Changed 19 Dec 2026".</summary>
     public static string ModifiedCaption(Mo2ProfileInfo info) =>
-        "Changed " + info.Modified.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        "Changed " + DateFormat.Date(info.Modified);
 
     /// <summary>
     /// Why a name can't be used for a new profile, or null when it can. An empty name returns

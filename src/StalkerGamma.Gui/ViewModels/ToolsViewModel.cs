@@ -469,9 +469,8 @@ public sealed partial class ToolsContext : ObservableObject
     internal static string Count(int n, string singular, string plural) =>
         n == 1 ? $"1 {singular}" : $"{n.ToString("N0", CultureInfo.InvariantCulture)} {plural}";
 
-    /// <summary>"Dec 18, 2026 at 2:30 PM" in local time.</summary>
-    internal static string When(DateTimeOffset time) =>
-        time.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture);
+    /// <summary>"18 Dec 2026, 14:30" in local time.</summary>
+    internal static string When(DateTimeOffset time) => DateFormat.DateAndTime(time);
 }
 
 /// <summary>A section whose commands depend on what may run now.</summary>
@@ -1260,7 +1259,7 @@ public sealed record OutdatedRow(OutdatedArchive Archive)
 
     public string Size => DiskInfoService.FormatBytes(Archive.SizeBytes);
 
-    public string Date => Archive.LastWriteTime.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+    public string Date => DateFormat.Date(Archive.LastWriteTime);
 }
 
 /// <summary>The DISK SPACE card: what the install takes up, and deleting archives it no longer uses.</summary>

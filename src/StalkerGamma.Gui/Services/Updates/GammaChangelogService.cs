@@ -16,7 +16,7 @@ public sealed record ChangelogCommit(string Sha, string Message, DateTimeOffset?
     public string ShortSha => UpdateRows.ShortSha(Sha);
 
     public string DateText =>
-        Date is { } d ? d.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture) : "";
+        Date is { } d ? DateFormat.DayAndMonth(d.ToLocalTime().DateTime) : "";
 }
 
 /// <summary>The commits between the installed and the latest version of one repository.</summary>

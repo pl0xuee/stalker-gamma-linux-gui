@@ -922,7 +922,7 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
         else
         {
             UpdateText = _updateStatus.LastAppCheckUtc is { } last
-                ? $"Up to date when last checked, {last.ToLocalTime():d MMM yyyy, HH:mm}."
+                ? $"Up to date when last checked, {DateFormat.DateAndTime(last)}."
                 : null;
         }
     }
