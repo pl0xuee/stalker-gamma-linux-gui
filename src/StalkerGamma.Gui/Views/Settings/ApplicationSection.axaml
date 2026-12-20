@@ -64,9 +64,9 @@
             <StackPanel Spacing="10">
                 <CheckBox IsChecked="{Binding CheckUpdatesOnStartup}">
                     <StackPanel Spacing="2">
-                        <TextBlock Text="Check for updates when the app starts"/>
+                        <TextBlock Text="Check for updates automatically"/>
                         <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                                   Text="Looks for new versions of GAMMA and this app. Nothing is installed until you say so."/>
+                                   Text="Looks for new GAMMA versions every 6 hours and app versions once a day while the app is open. Nothing is installed until you say so."/>
                     </StackPanel>
                 </CheckBox>
                 <CheckBox IsChecked="{Binding NotifyOnFinish}">

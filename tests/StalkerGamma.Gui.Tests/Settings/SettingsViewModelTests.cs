@@ -549,6 +549,21 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AppUpdate_FoundInTheBackground_IsOfferedWithoutCheckingAgain()
+    {
+        _gui.Current.AvailableAppVersion = "999.0.0";
+        _gui.Current.AvailableAppReleaseUrl = "https://example.invalid/release";
+        _gui.Current.AvailableAppAssetUrl = "https://example.invalid/app";
+        _gui.Current.AvailableAppAssetSha256 = "abc";
+
+        var vm = Create();
+
+        Assert.Equal(AppUpdateState.Available, vm.Application.UpdateState);
+        Assert.True(vm.Application.HasReleasePage);
+        Assert.StartsWith("Version 999.0.0 is available.", vm.Application.UpdateText);
+    }
+
+    [Fact]
     public async Task CopyDiagnostics_NeverIncludesTheCookie()
     {
         const string cookie = "cf_clearance=s3cr3tClearanceValue; __cf_bm=an0therSecret";

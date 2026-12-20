@@ -65,19 +65,9 @@ public sealed class BackgroundUpdateChecker : IStartupTask
     internal static bool ShouldCheckApp(DateTimeOffset? lastCheck, DateTimeOffset now, GuiSettings settings) =>
         settings.CheckUpdatesOnStartup && IsDue(lastCheck, now, AppInterval);
 
-    /// <summary>The release to tell the player about: newer than this build and not skipped by them.</summary>
-    internal static AppUpdateInfo? ToAppUpdate(AppUpdateCheck check, string? dismissedVersion) =>
-        check.UpdateAvailable && !SameVersion(check.LatestTag, dismissedVersion)
-            ? new AppUpdateInfo(check.LatestTag.TrimStart('v', 'V'), check.ReleaseUrl)
-            : null;
-
     // A last check in the future means the clock was changed; don't wait for it to come round.
     private static bool IsDue(DateTimeOffset? last, DateTimeOffset now, TimeSpan interval) =>
         last is not { } l || now - l >= interval || l > now;
-
-    private static bool SameVersion(string tag, string? dismissed) =>
-        !string.IsNullOrWhiteSpace(dismissed)
-        && string.Equals(tag.Trim().TrimStart('v', 'V'), dismissed.Trim().TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase);
 
     private Task CheckGammaIfDueAsync() =>
         Dispatcher.UIThread.InvokeAsync(async () =>
@@ -107,7 +97,7 @@ public sealed class BackgroundUpdateChecker : IStartupTask
         try
         {
             var check = await _appUpdates.CheckAsync(ct);
-            var update = ToAppUpdate(check, _guiSettings.Current.DismissedAppVersion);
+            var update = AppUpdateInfo.From(check);
             await Dispatcher.UIThread.InvokeAsync(() => _status.ReportAppChecked(update));
         }
         catch (Exception e) when (!ct.IsCancellationRequested)

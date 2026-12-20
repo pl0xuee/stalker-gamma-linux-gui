@@ -34,6 +34,11 @@ public sealed class GuiSettings
 
     public string? AvailableAppReleaseUrl { get; set; }
 
+    /// <summary>That release's AppImage and checksum, so Settings can offer the update straight away.</summary>
+    public string? AvailableAppAssetUrl { get; set; }
+
+    public string? AvailableAppAssetSha256 { get; set; }
+
     /// <summary>App release the user chose to skip; no banner for it again.</summary>
     public string? DismissedAppVersion { get; set; }
 

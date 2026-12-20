@@ -59,25 +59,16 @@ public sealed class BackgroundUpdateCheckerTests
     [Fact]
     public void AppUpdate_NewerRelease_IsReportedWithoutTheV()
     {
-        var update = BackgroundUpdateChecker.ToAppUpdate(Release(newer: true), dismissedVersion: null);
+        var update = AppUpdateInfo.From(Release(newer: true) with { AssetUrl = "https://example.invalid/app", AssetSha256 = "abc" });
 
         Assert.NotNull(update);
         Assert.Equal("1.4.0", update.Version);
         Assert.Equal("https://github.com/example/releases/tag/v1.4.0", update.ReleaseUrl);
+        Assert.Equal("https://example.invalid/app", update.AssetUrl);
+        Assert.Equal("abc", update.AssetSha256);
     }
 
     [Fact]
     public void AppUpdate_SameOrOlder_IsNotReported() =>
-        Assert.Null(BackgroundUpdateChecker.ToAppUpdate(Release(newer: false), null));
-
-    [Theory]
-    [InlineData("1.4.0")]
-    [InlineData("v1.4.0")]
-    [InlineData(" V1.4.0 ")]
-    public void AppUpdate_DismissedVersion_IsNotReported(string dismissed) =>
-        Assert.Null(BackgroundUpdateChecker.ToAppUpdate(Release(newer: true), dismissed));
-
-    [Fact]
-    public void AppUpdate_AnOlderDismissal_DoesNotHideANewerRelease() =>
-        Assert.NotNull(BackgroundUpdateChecker.ToAppUpdate(Release(newer: true, tag: "v1.5.0"), "1.4.0"));
+        Assert.Null(AppUpdateInfo.From(Release(newer: false)));
 }

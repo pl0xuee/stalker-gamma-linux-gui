@@ -910,21 +910,36 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
     public void Refresh()
     {
         DesktopState = _desktop.State;
-        if (UpdateState != AppUpdateState.NotChecked)
+        if (UpdateState is AppUpdateState.Checking or AppUpdateState.Downloading or AppUpdateState.Failed)
         {
             return;
         }
+        // A release the background check found (the shell's alert links here) can be installed
+        // right away, without checking again.
         if (_updateStatus.AppUpdate is { } known)
         {
-            UpdateState = AppUpdateState.Available;
-            UpdateText = $"Version {known.Version} is available.";
+            if (known != _available)
+            {
+                ShowAvailable(known);
+            }
         }
-        else
+        else if (UpdateState == AppUpdateState.NotChecked)
         {
             UpdateText = _updateStatus.LastAppCheckUtc is { } last
                 ? $"Up to date when last checked, {DateFormat.DateAndTime(last)}."
                 : null;
         }
+    }
+
+    private void ShowAvailable(AppUpdateInfo release)
+    {
+        _available = release;
+        CanSelfUpdate = release.AssetUrl is not null && AppUpdateService.InstalledAppImagePath is not null;
+        UpdateState = AppUpdateState.Available;
+        UpdateText = CanSelfUpdate ? $"Version {release.Version} is available."
+            : AppUpdateService.InstalledAppImagePath is null
+                ? $"Version {release.Version} is available. This copy isn't an AppImage, so update it the way you installed it."
+            : $"Version {release.Version} is available. Download it from the release page.";
     }
 
     [RelayCommand]
@@ -937,21 +952,15 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
         try
         {
             var result = await _appUpdate.CheckAsync();
-            if (!result.UpdateAvailable)
+            var release = AppUpdateInfo.From(result);
+            _updateStatus.ReportAppChecked(release);
+            if (release is null)
             {
-                _updateStatus.ReportAppChecked(null);
                 UpdateState = AppUpdateState.UpToDate;
                 UpdateText = $"You have the latest version, v{result.CurrentVersion}.";
                 return;
             }
-            _available = result;
-            _updateStatus.ReportAppChecked(new AppUpdateInfo(result.LatestTag, result.ReleaseUrl));
-            CanSelfUpdate = result.AssetUrl is not null && AppUpdateService.InstalledAppImagePath is not null;
-            UpdateState = AppUpdateState.Available;
-            UpdateText = CanSelfUpdate ? $"Version {result.LatestTag} is available."
-                : AppUpdateService.InstalledAppImagePath is null
-                    ? $"Version {result.LatestTag} is available. This copy isn't an AppImage, so update it the way you installed it."
-                : $"Version {result.LatestTag} is available. Download it from the release page.";
+            ShowAvailable(release);
         }
         catch (Exception e)
             when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
@@ -978,7 +987,7 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
         }
         UpdateState = AppUpdateState.Downloading;
         DownloadProgress = 0;
-        UpdateText = $"Downloading {release.LatestTag}…";
+        UpdateText = $"Downloading v{release.Version}…";
         string updated;
         try
         {
@@ -987,7 +996,7 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
                 if (UpdateState == AppUpdateState.Downloading)
                 {
                     DownloadProgress = p;
-                    UpdateText = $"Downloading {release.LatestTag}… {p:P0}";
+                    UpdateText = $"Downloading v{release.Version}… {p:P0}";
                 }
             });
             updated = await _appUpdate.DownloadAndInstallAsync(assetUrl, release.AssetSha256, progress, ct);
@@ -995,7 +1004,7 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             UpdateState = AppUpdateState.Available;
-            UpdateText = $"Update cancelled. Version {release.LatestTag} is still available.";
+            UpdateText = $"Update cancelled. Version {release.Version} is still available.";
             return;
         }
         catch (Exception e)
@@ -1019,11 +1028,11 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
         {
             _available = null;
             UpdateState = AppUpdateState.UpToDate;
-            UpdateText = $"{release.LatestTag} is installed. Restart the app once the running task finishes.";
-            _log.Append($"App updated to {release.LatestTag}; it starts next time");
+            UpdateText = $"v{release.Version} is installed. Restart the app once the running task finishes.";
+            _log.Append($"App updated to v{release.Version}; it starts next time");
             return;
         }
-        _log.Append($"App updated to {release.LatestTag}, restarting");
+        _log.Append($"App updated to v{release.Version}, restarting");
         UpdateText = "Restarting…";
         AppRestart.Into(updated);
     }
@@ -1144,7 +1153,7 @@ public sealed partial class ApplicationSettingsViewModel : ObservableObject
     private readonly UpdateStatusService _updateStatus;
     private readonly DesktopIntegrationService _desktop;
     private readonly SettingsService _settings;
-    private AppUpdateCheck? _available;
+    private AppUpdateInfo? _available;
 }
 
 /// <summary>

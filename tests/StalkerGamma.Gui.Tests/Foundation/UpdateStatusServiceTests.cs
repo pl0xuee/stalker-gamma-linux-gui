@@ -80,11 +80,12 @@ public sealed class UpdateStatusServiceTests : IDisposable
         var gui = Gui();
         var status = new UpdateStatusService(gui, _log, _time);
 
-        status.ReportAppChecked(new AppUpdateInfo("999.0.0", "https://example.invalid/release"));
+        var release = new AppUpdateInfo("999.0.0", "https://example.invalid/release", "https://example.invalid/app", "abc");
+        status.ReportAppChecked(release);
         await gui.SaveAsync();
 
         var restarted = new UpdateStatusService(Gui(), _log, _time);
-        Assert.Equal(new AppUpdateInfo("999.0.0", "https://example.invalid/release"), restarted.AppUpdate);
+        Assert.Equal(release, restarted.AppUpdate);
     }
 
     [Fact]

@@ -14,7 +14,22 @@ public enum UpdateCheckOutcome
 }
 
 /// <summary>A newer release of this app.</summary>
-public sealed record AppUpdateInfo(string Version, string ReleaseUrl);
+/// <param name="Version">Without the leading 'v', e.g. "0.4.0".</param>
+/// <param name="AssetUrl">The release's AppImage; null when it has none.</param>
+/// <param name="AssetSha256">The AppImage's checksum as GitHub reports it; null when it doesn't.</param>
+public sealed record AppUpdateInfo(
+    string Version,
+    string ReleaseUrl,
+    string? AssetUrl = null,
+    string? AssetSha256 = null
+)
+{
+    /// <summary>The release <paramref name="check"/> found, or null when it isn't newer than this build.</summary>
+    public static AppUpdateInfo? From(AppUpdateCheck check) =>
+        check.UpdateAvailable
+            ? new AppUpdateInfo(check.LatestTag.Trim().TrimStart('v', 'V'), check.ReleaseUrl, check.AssetUrl, check.AssetSha256)
+            : null;
+}
 
 /// <summary>
 /// What the last GAMMA and app update checks found, for badges and the home page. Checks report
@@ -43,7 +58,7 @@ public sealed partial class UpdateStatusService : ObservableObject
             && AppUpdateService.IsNewer(version, AppUpdateService.CurrentVersion)
         )
         {
-            AppUpdate = new AppUpdateInfo(version, url);
+            AppUpdate = new AppUpdateInfo(version, url, saved.AvailableAppAssetUrl, saved.AvailableAppAssetSha256);
         }
     }
 
@@ -68,7 +83,10 @@ public sealed partial class UpdateStatusService : ObservableObject
     [ObservableProperty]
     public partial DateTimeOffset? LastAppCheckUtc { get; private set; }
 
-    /// <summary>A newer app release, or null when this is the latest (or it hasn't been checked).</summary>
+    /// <summary>
+    /// A newer app release, or null when this is the latest (or it hasn't been checked). Kept even
+    /// when the player skipped it: only the shell's alert leaves a skipped version out.
+    /// </summary>
     [ObservableProperty]
     public partial AppUpdateInfo? AppUpdate { get; private set; }
 
@@ -124,6 +142,8 @@ public sealed partial class UpdateStatusService : ObservableObject
         saved.LastAppCheckUtc = LastAppCheckUtc;
         saved.AvailableAppVersion = AppUpdate?.Version;
         saved.AvailableAppReleaseUrl = AppUpdate?.ReleaseUrl;
+        saved.AvailableAppAssetUrl = AppUpdate?.AssetUrl;
+        saved.AvailableAppAssetSha256 = AppUpdate?.AssetSha256;
         Changed?.Invoke();
         _ = SaveAsync();
     }
