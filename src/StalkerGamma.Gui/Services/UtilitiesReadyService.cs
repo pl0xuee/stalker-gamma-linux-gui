@@ -19,7 +19,13 @@ public class UtilitiesReadyService
         }
         catch (Exception e)
         {
-            return (false, $"7z: Not Ready ({e.Message})");
+            return (
+                false,
+                $"""
+                7z: Not Ready ({e.Message})
+                Install 7-Zip 23 or later, or set {SetupUtilitiesService.SevenZipPathVariable} to its 7z library
+                """
+            );
         }
     }
 }
