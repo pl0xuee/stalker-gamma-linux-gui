@@ -10,13 +10,13 @@ set -euo pipefail
 TARGET="${1:?usage: setup-deps.sh <target-dir>}"
 mkdir -p "$TARGET/resources"
 
-CURL_IMPERSONATE_VERSION="v2.2.3"
+CURL_IMPERSONATE_VERSION="v2.3.3"
 SEVENZIP_VERSION="2606"
 SEVENZIP_TAG="26.06"
 # Pinned SHA-256 of the versioned artifacts. If a download fails verification, the upstream
 # asset changed under a fixed version tag (tampering or re-release) — investigate, don't
 # just bump the hash blindly.
-CURL_IMPERSONATE_SHA256="d5eb746c109be4d945cc5fcbe8a5c4940471041be4901439d50111cc3c83359d"
+CURL_IMPERSONATE_SHA256="5148bed592cd55ac6850634054d3a13233d4697cd36bb3147d026885fbfa4552"
 # 7-Zip source tarball; hash matches the digest GitHub publishes for the 26.06 release asset.
 SEVENZIP_SHA256="a4e374c8f864f51df48c2cfd0e1413ec3b2ea030deae852d6a655402ebb61ac4"
 WORK="$(mktemp -d)"

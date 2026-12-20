@@ -13,6 +13,9 @@ public class CurlException(int code, string url, string message)
 
     public string Url { get; } = url;
 
+    /// <summary>The host couldn't be resolved, e.g. the DNS server is unreachable or refuses it.</summary>
+    public bool CouldntResolveHost => Code == LibCurl.CURLE_COULDNT_RESOLVE_HOST;
+
     internal static CurlException Create(int code, string url, string? detail)
     {
         var summary = Marshal.PtrToStringUTF8(LibCurl.curl_easy_strerror(code)) ?? "Unknown error";
@@ -38,7 +41,7 @@ public class CurlException(int code, string url, string message)
             LibCurl.CURLE_PEER_FAILED_VERIFICATION =>
                 "The server's certificate could not be verified; check your system clock and any HTTPS-intercepting software",
             LibCurl.CURLE_SSL_CACERT_BADFILE =>
-                "cacert.pem is missing or unreadable next to the executable",
+                "No CA certificates found: put cacert.pem next to the executable or install your system's CA certificates",
             LibCurl.CURLE_GOT_NOTHING or LibCurl.CURLE_RECV_ERROR or LibCurl.CURLE_SEND_ERROR =>
                 "The connection was dropped; try again",
             LibCurl.CURLE_HTTP3 or LibCurl.CURLE_QUIC_CONNECT_ERROR =>

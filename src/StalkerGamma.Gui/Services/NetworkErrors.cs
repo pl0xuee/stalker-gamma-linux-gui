@@ -25,9 +25,13 @@ public static class NetworkErrors
     ];
 
     // Retrying these immediately won't help and may make ModDB's bot detection angrier.
+    // Base types count too: the engine's StopInstallException is abstract, so it is only ever
+    // seen as a subclass (a Cloudflare challenge, DNS that can't resolve hosts).
     private static readonly HashSet<string> FatalTypeNames =
     [
         "CloudflareChallengeException",
+        "CurlDnsException",
+        "StopInstallException",
         "ModDbBotDetectedException",
         "ResumeStateException",
     ];
@@ -43,7 +47,7 @@ public static class NetworkErrors
         foreach (var ex in Flatten(e))
         {
             var name = ex.GetType().Name;
-            if (FatalTypeNames.Contains(name))
+            if (IsFatal(ex.GetType()))
             {
                 return false;
             }
@@ -60,6 +64,18 @@ public static class NetworkErrors
             }
         }
         return transient;
+    }
+
+    private static bool IsFatal(Type? type)
+    {
+        for (; type is not null; type = type.BaseType)
+        {
+            if (FatalTypeNames.Contains(type.Name))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // A 404/403 is a dead link, not a dropped connection: retrying just wastes 3.5 minutes.
