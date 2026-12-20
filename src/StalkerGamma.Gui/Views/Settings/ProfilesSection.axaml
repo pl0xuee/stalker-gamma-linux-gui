@@ -81,7 +81,7 @@
                                             <TextBlock Text="ACTIVE"/>
                                         </Border>
                                     </Grid>
-                                    <TextBlock Classes="caption mono subtle"
+                                    <TextBlock Classes="caption mono muted"
                                                Text="{Binding Gamma, Converter={x:Static st:SettingsConverters.TildePath}}"
                                                TextTrimming="LeadingCharacterEllipsis"
                                                ToolTip.Tip="{Binding Gamma}"/>
@@ -193,7 +193,7 @@
                                     <StackPanel Spacing="6">
                                         <Grid ColumnDefinitions="Auto,*">
                                             <TextBlock Classes="small" Text="{Binding Label}" VerticalAlignment="Bottom"/>
-                                            <TextBlock Grid.Column="1" Classes="caption mono subtle" Margin="12,0,0,0"
+                                            <TextBlock Grid.Column="1" Classes="caption mono muted" Margin="12,0,0,0"
                                                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                        TextTrimming="CharacterEllipsis"
                                                        Text="{Binding Caption}"/>
@@ -264,8 +264,8 @@
                                 <TextBlock Classes="caption muted" TextWrapping="Wrap"
                                            Text="Where GAMMA's files and mod list come from. Change these only to test a fork."/>
                                 <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="caption subtle" Text="Repository"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="caption subtle" Text="Branch" Margin="8,0,0,0"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="caption muted" Text="Repository"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="caption muted" Text="Branch" Margin="8,0,0,0"/>
 
                                     <TextBlock Grid.Row="1" Classes="small" Text="GAMMA setup" Margin="0,8,0,4"/>
                                     <TextBox Grid.Row="2" Grid.Column="0" Classes="mono" Text="{Binding Editor.GammaSetupRepoUrl}"/>

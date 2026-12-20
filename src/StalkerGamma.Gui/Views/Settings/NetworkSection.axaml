@@ -147,7 +147,7 @@
                     <PathIcon Classes="small info" Data="{StaticResource Icon.Info}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
                     <TextBlock Classes="caption info" Text="{Binding EnvironmentNote}" TextWrapping="Wrap"/>
                 </DockPanel>
-                <TextBlock Classes="caption subtle" TextWrapping="Wrap"
+                <TextBlock Classes="caption muted" TextWrapping="Wrap"
                            Text="Expires after a while; repeat these steps if downloads are blocked again."/>
             </StackPanel>
         </StackPanel>

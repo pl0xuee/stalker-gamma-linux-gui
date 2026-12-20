@@ -6,7 +6,8 @@
                   body 14     strong 14 SemiBold     small 13 (secondary copy)     caption 12 (help)
                   eyebrow 11 SemiBold tracked amber, written in UPPERCASE
                   mono 12 monospace (paths, versions, sizes)     readout 28 mono amber (big percentage)
-                Colour modifiers, last so they win: muted subtle success danger info amber.
+                Colour modifiers, last so they win: muted success danger info amber. There is no
+                subtle text: Brush.Subtle is too dim to read, so it's kept for icons and disabled states.
     Icons       PathIcon renders Icons.axaml geometries on their 24-unit grid, so every glyph keeps
                 the same optical size and stroke (glyphs inside Fluent templates keep Fluent's
                 stretching theme, Zone.StretchedIcon). 16px by default; classes small 12, callout 18,
@@ -241,9 +242,6 @@
     </Style>
     <Style Selector=":is(TextBlock).muted">
         <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
-    </Style>
-    <Style Selector=":is(TextBlock).subtle">
-        <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
     </Style>
     <Style Selector=":is(TextBlock).success">
         <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />

@@ -111,7 +111,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                 <TextBlock Classes="mono muted" HorizontalAlignment="Right" Text="{Binding ModsCaption}" />
-                                <TextBlock Classes="mono subtle" HorizontalAlignment="Right" Text="{Binding ModifiedCaption}" />
+                                <TextBlock Classes="mono muted" HorizontalAlignment="Right" Text="{Binding ModifiedCaption}" />
                             </StackPanel>
                         </Grid>
                     </DataTemplate>

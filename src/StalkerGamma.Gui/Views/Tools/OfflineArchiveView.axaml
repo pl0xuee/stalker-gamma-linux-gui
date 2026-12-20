@@ -12,7 +12,7 @@
                     <TextBlock Classes="title" Text="Install without downloading"/>
                     <TextBlock Classes="small muted" TextWrapping="Wrap"
                                Text="Packs the download cache and GAMMA's addon lists into one file, so you can reinstall without downloading everything again or install on a PC without internet."/>
-                    <TextBlock Classes="caption subtle" TextWrapping="Wrap" Margin="0,4,0,0"
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap" Margin="0,4,0,0"
                                Text="Use it later with Install > Advanced > Install source > Offline archive."/>
                 </StackPanel>
                 <Button Grid.Column="1" VerticalAlignment="Top"
