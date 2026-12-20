@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sh="using:StalkerGamma.Gui.Services.Shell"
+             x:Class="StalkerGamma.Gui.Views.Shell.LogPane"
+             x:DataType="sh:ActivityLog">
+
+    <UserControl.Styles>
+        <!-- Square 28px icon toggles to match Button.icon.small in the header. -->
+        <Style Selector="ToggleButton.icon">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Background="{StaticResource Brush.TerminalBg}">
+        <Border DockPanel.Dock="Top" Height="32" Padding="12,0,4,0"
+                Background="{StaticResource Brush.Rail}"
+                BorderThickness="0,0,0,1" BorderBrush="{StaticResource Brush.Hairline}">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                <TextBlock Classes="eyebrow" Text="ACTIVITY LOG" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Classes="mono muted" Text="{Binding CountText}"
+                           VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <Button Classes="icon small" Command="{Binding CopyCommand}"
+                            ToolTip.Tip="Copy the log, for a bug report or Discord">
+                        <PathIcon Data="{StaticResource Icon.Copy}"/>
+                    </Button>
+                    <Button Classes="icon small" Command="{Binding ClearCommand}"
+                            ToolTip.Tip="Clear the pane. The log file keeps everything.">
+                        <PathIcon Data="{StaticResource Icon.Trash}"/>
+                    </Button>
+                    <Button Classes="icon small" Command="{Binding OpenFileCommand}"
+                            ToolTip.Tip="Show the log file in your file manager">
+                        <PathIcon Data="{StaticResource Icon.FolderOpen}"/>
+                    </Button>
+                    <ToggleButton Classes="ghost icon" IsChecked="{Binding Follow}"
+                                  ToolTip.Tip="Follow new lines as they come in">
+                        <PathIcon Data="{StaticResource Icon.ChevronDown}"/>
+                    </ToggleButton>
+                    <Border Classes="vdivider" Height="16" Margin="4,0"/>
+                    <Button Classes="icon small" Command="{Binding CloseCommand}"
+                            ToolTip.Tip="Close the log">
+                        <PathIcon Data="{StaticResource Icon.Close}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Panel>
+            <ListBox Name="LineList" Classes="log" ItemsSource="{Binding Lines}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="sh:LogLine">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Classes="muted" Text="{Binding Time}" IsVisible="{Binding HasTime}"
+                                       Margin="0,0,12,0" VerticalAlignment="Top"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap"
+                                       Classes.danger="{Binding IsError}"
+                                       Classes.amber="{Binding IsWarning}"
+                                       Classes.success="{Binding IsSuccess}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Classes="caption muted" Text="Nothing logged yet. Activity shows up here as it happens."
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding !Lines.Count}"/>
+        </Panel>
+    </DockPanel>
+</UserControl>

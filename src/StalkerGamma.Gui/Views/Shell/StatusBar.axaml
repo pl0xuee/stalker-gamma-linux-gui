@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             x:Class="StalkerGamma.Gui.Views.Shell.StatusBar"
+             x:DataType="vm:MainViewModel">
+
+    <Border Height="46" Padding="16,0,10,0"
+            Background="{StaticResource Brush.Rail}"
+            BorderThickness="0,1,0,0" BorderBrush="{StaticResource Brush.Hairline}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+            <c:StatusIcon Width="12" Height="12" Margin="0,0,10,0" VerticalAlignment="Center"
+                          State="{Binding StatusState, TargetNullValue={x:Static c:StatusState.Pending}}"
+                          IsVisible="{Binding HasStatusIcon}"/>
+            <TextBlock Grid.Column="1" Name="Status" Classes="small" VerticalAlignment="Center"
+                       Text="{Binding StatusText}" MaxLines="1" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding StatusText}"/>
+
+            <TextBlock Grid.Column="2" Classes="mono muted" VerticalAlignment="Center" Margin="16,0,10,0"
+                       Text="{Binding ProgressPercent}" IsVisible="{Binding ShowStatusProgress}"/>
+            <ProgressBar Grid.Column="3" Classes="thin" Width="160" VerticalAlignment="Center"
+                         Minimum="0" Maximum="1" Value="{Binding OverallProgress}"
+                         IsIndeterminate="{Binding IsProgressIndeterminate}"
+                         IsVisible="{Binding ShowStatusProgress}"/>
+            <Button Grid.Column="4" Classes="small danger" Content="Cancel" Margin="12,0,0,0"
+                    VerticalAlignment="Center" Command="{Binding CancelCommand}"
+                    IsVisible="{Binding IsBusy}"/>
+
+            <ToggleButton Grid.Column="5" Name="LogToggle" Classes="ghost small" Margin="8,0,0,0"
+                          VerticalAlignment="Center" IsChecked="{Binding Log.IsOpen}"
+                          ToolTip.Tip="Show or hide the activity log. Useful when asking for help.">
+                <Panel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Classes="small" Data="{StaticResource Icon.Terminal}"/>
+                        <TextBlock Text="Log"/>
+                    </StackPanel>
+                    <Ellipse Width="6" Height="6" Fill="{StaticResource Brush.Danger}"
+                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-6,0"
+                             IsVisible="{Binding Log.HasUnseenErrors}"/>
+                </Panel>
+            </ToggleButton>
+        </Grid>
+    </Border>
+</UserControl>

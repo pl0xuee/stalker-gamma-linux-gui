@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
@@ -10,8 +12,10 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stalker.Gamma.GammaInstallerServices;
+using StalkerGamma.Gui.Controls;
 using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
+using StalkerGamma.Gui.Services.Shell;
 
 namespace StalkerGamma.Gui.ViewModels;
 
@@ -64,12 +68,22 @@ public partial class MainViewModel : ViewModelBase
 {
     public const string DependencyAlertId = "missing-dependency";
     public const string SettingsAlertId = "settings-file";
+    public const string GameRunningAlertId = "game-running";
+    public const string AppUpdateAlertId = "app-update";
+
+    /// <summary>The Settings section that holds the app version and self-update.</summary>
+    public const string ApplicationSection = "application";
 
     public ObservableCollection<NavItem> NavItems { get; }
-    public ObservableCollection<string> LogLines { get; } = [];
 
     /// <summary>App-wide banners shown above every page.</summary>
     public ObservableCollection<AlertItem> Alerts { get; } = [];
+
+    /// <summary>The activity log pane.</summary>
+    public ActivityLog Log { get; }
+
+    /// <summary>Decides whether the window may close while something runs.</summary>
+    public CloseGuard CloseGuard { get; }
 
     /// <summary>The rail's highlighted entry; changing it asks to move to that page.</summary>
     [ObservableProperty]
@@ -77,27 +91,58 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>The page shown, which lags <see cref="SelectedNavItem"/> while leaving is confirmed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPageLocked))]
+    [NotifyPropertyChangedFor(nameof(IsPageLocked), nameof(ShowStatusProgress))]
     public partial NavItem? CurrentNavItem { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPageLocked))]
+    [NotifyPropertyChangedFor(nameof(IsPageLocked), nameof(ShowStatusProgress))]
     public partial bool IsBusy { get; set; }
 
     public bool IsPageLocked => IsBusy && CurrentNavItem?.LockDuringRun == true;
 
+    /// <summary>Why the page is locked, worded for what's running.</summary>
     [ObservableProperty]
-    public partial string StatusText { get; set; } = "Ready";
+    public partial string LockMessage { get; private set; } = ShellText.LockMessage(null);
+
+    /// <summary>One line in the status bar: what's happening, or how the last run ended.</summary>
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = ShellText.Ready;
+
+    /// <summary>The glyph before <see cref="StatusText"/>; null shows none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusIcon))]
+    public partial StatusState? StatusState { get; private set; }
+
+    public bool HasStatusIcon => StatusState is not null;
 
     [ObservableProperty]
-    public partial double OverallProgress { get; set; }
+    public partial double OverallProgress { get; private set; }
+
+    /// <summary>The share done isn't known yet (a step that reports no progress).</summary>
+    [ObservableProperty]
+    public partial bool IsProgressIndeterminate { get; private set; }
+
+    /// <summary>"42%", or empty while the share done isn't known.</summary>
+    [ObservableProperty]
+    public partial string ProgressPercent { get; private set; } = "";
+
+    /// <summary>
+    /// The status bar's own progress, hidden when the page shown already has a progress panel
+    /// for this run.
+    /// </summary>
+    public bool ShowStatusProgress => IsBusy && !ShellText.PageShowsProgress(CurrentNavItem?.Key, _runningKind);
 
     [ObservableProperty]
-    public partial bool LogPaneOpen { get; set; }
+    public partial string WindowTitle { get; private set; } = ShellText.AppTitle;
 
-    /// <summary>Tail the log pane. Off lets you scroll back without a running install yanking you down.</summary>
+    /// <summary>"v0.2.0" in the rail footer.</summary>
+    public string VersionText { get; } = ShellText.Version(AppUpdateService.CurrentVersion);
+
     [ObservableProperty]
-    public partial bool FollowLog { get; set; } = true;
+    public partial bool HasAppUpdate { get; private set; }
+
+    [ObservableProperty]
+    public partial string VersionTip { get; private set; } = "About this app and its updates";
 
     public MainViewModel(
         HomeViewModel home,
@@ -116,6 +161,13 @@ public partial class MainViewModel : ViewModelBase
         AppAlertsService alerts,
         SettingsService settingsService,
         IDialogService dialogs,
+        ProgressTracker progress,
+        GameProcessService gameProcess,
+        UpdateStatusService updateStatus,
+        GuiSettingsService guiSettings,
+        ActivityLog activityLog,
+        CloseGuard closeGuard,
+        NotificationService notifications,
         InstallStateService installState
     )
     {
@@ -124,6 +176,13 @@ public partial class MainViewModel : ViewModelBase
         _navigation = navigation;
         _alerts = alerts;
         _dialogs = dialogs;
+        _progress = progress;
+        _gameProcess = gameProcess;
+        _updateStatus = updateStatus;
+        _guiSettings = guiSettings;
+        _notifications = notifications;
+        Log = activityLog;
+        CloseGuard = closeGuard;
         NavItems =
         [
             // Ordered by a player's journey: play, or install first, then Steam, then keeping
@@ -144,75 +203,39 @@ public partial class MainViewModel : ViewModelBase
             new NavItem("TOOLS", "Icon.Wrench", PageKey.Tools, tools, "Verify, back up, clean up"),
             new NavItem("SETTINGS", "Icon.Settings", PageKey.Settings, settings, "Folders & app", lockDuringRun: true),
         ];
+        _updatesItem = NavItems.Single(n => n.Key == PageKey.Updates);
         navigation.SetHost(ShowPageAsync);
         alerts.Alerts.CollectionChanged += (_, _) => SyncAlerts();
+
+        // Mirror activity into the status bar during an operation so steps that report no
+        // engine progress (protontricks, prefix creation) aren't silent with the log closed.
         log.LineAdded += line =>
             Dispatcher.UIThread.Post(() =>
             {
-                LogLines.Add(line);
-                while (LogLines.Count > 2000)
+                // The runner's own "<name>: started" line says less than the "<name>…" already shown.
+                var message = LogLineClassifier.Parse(line).Message;
+                if (IsBusy && message != $"{_runningName}: started")
                 {
-                    LogLines.RemoveAt(0);
-                }
-                // Mirror activity into the status bar during an operation so steps that
-                // report no engine progress (protontricks, prefix creation) aren't silent
-                // with the log pane closed. First line only: multi-line entries are error
-                // dumps that belong in the pane, not squeezed into one status row.
-                if (IsBusy)
-                {
-                    var text = StripTimestamp(line);
-                    var newline = text.IndexOf('\n');
-                    StatusText = (newline >= 0 ? text[..newline] : text).Trim();
+                    StatusText = ShellText.FirstLine(message);
                 }
             });
-
-        static string StripTimestamp(string line) =>
-            line.Length > 10 && line[0] == '[' && line[9] == ']' ? line[10..] : line;
+        activityLog.Feedback += message =>
+        {
+            if (!IsBusy)
+            {
+                StatusText = message;
+                StatusState = Controls.StatusState.Ok;
+            }
+        };
 
         runner.Started += name =>
-            Dispatcher.UIThread.Post(() =>
-            {
-                IsBusy = true;
-                OverallProgress = 0;
-                StatusText = $"{name}…";
-            });
-        runner.Completed += (name, result) =>
-            Dispatcher.UIThread.Post(() =>
-            {
-                IsBusy = false;
-                StatusText = result.Outcome switch
-                {
-                    OperationOutcome.Succeeded => $"{name}: done",
-                    OperationOutcome.Cancelled => $"{name}: cancelled",
-                    _ => $"{name} failed: {result.Friendly?.Title ?? result.Error?.Message}",
-                };
-                if (result.Outcome == OperationOutcome.Failed)
-                {
-                    LogPaneOpen = true;
-                }
-            });
+        {
+            var kind = runner.CurrentKind;
+            Dispatcher.UIThread.Post(() => OnRunStarted(name, kind));
+        };
+        runner.Completed += (name, result) => Dispatcher.UIThread.Post(() => OnRunCompleted(name, result));
+        progress.PropertyChanged += OnProgressChanged;
 
-        // The engine fires progress from many download threads at high frequency; sample it
-        // down before touching the UI thread.
-        Observable
-            .FromEventPattern<GammaProgress.GammaInstallProgressEventArgs>(
-                h => gammaProgress.ProgressChanged += h,
-                h => gammaProgress.ProgressChanged -= h
-            )
-            .Select(x => x.EventArgs)
-            .Sample(TimeSpan.FromMilliseconds(150))
-            .Subscribe(e =>
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (!IsBusy)
-                    {
-                        return;
-                    }
-                    StatusText =
-                        $"{e.Name} — {e.ProgressType.GetHumanReadableString()} {e.GetHumanReadableProgress()} [{e.Complete}/{e.Total}]";
-                    OverallProgress = e.Total > 0 ? (double)e.Complete / e.Total : 0;
-                })
-            );
         Observable
             .FromEventPattern<GammaProgress.GammaInstallWarningEventArgs>(
                 h => gammaProgress.Warning += h,
@@ -225,13 +248,54 @@ public partial class MainViewModel : ViewModelBase
         if (!ready)
         {
             StatusText = "A required component is missing";
+            StatusState = Controls.StatusState.Failed;
             log.Append($"Dependency check failed:\n{reason}");
             ShowDependencyAlert(reason);
         }
         ShowSettingsAlert(settingsService);
 
+        gameProcess.Changed += SyncGameRunningAlert;
+        SyncGameRunningAlert();
+        updateStatus.PropertyChanged += OnUpdateStatusChanged;
+        SyncUpdateStatus();
+
         // Once GAMMA is in place the player comes back to play it; before that, to install it.
         _ = navigation.NavigateAsync(installState.Current.GammaInstalled ? PageKey.Home : PageKey.Install);
+    }
+
+    /// <summary>The window's last size and position, to restore.</summary>
+    public WindowPlacement SavedWindow => _guiSettings.Current.Window;
+
+    /// <summary>The log pane's last height.</summary>
+    public double SavedLogPaneHeight => _guiSettings.Current.LogPaneHeight;
+
+    /// <summary>The window's focus, so finished runs notify only a player who's elsewhere.</summary>
+    public void SetWindowActive(bool active) => _notifications.IsWindowActive = active;
+
+    /// <summary>True when the window may close (see <see cref="Services.Shell.CloseGuard"/>).</summary>
+    public Task<bool> ConfirmCloseAsync(CloseGuard? guard = null) =>
+        (guard ?? CloseGuard).ConfirmCloseAsync(CurrentNavItem?.Page as IPageViewModel);
+
+    /// <summary>Remembers the window and log pane layout for the next start.</summary>
+    public async Task SaveLayoutAsync(WindowPlacement? window, double? logPaneHeight)
+    {
+        var current = _guiSettings.Current;
+        if (window is not null)
+        {
+            current.Window = window;
+        }
+        if (logPaneHeight is { } height)
+        {
+            current.LogPaneHeight = height;
+        }
+        try
+        {
+            await _guiSettings.SaveAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.AppendFileOnly($"Couldn't save the window layout: {e.Message}");
+        }
     }
 
     partial void OnSelectedNavItemChanged(NavItem? value)
@@ -301,9 +365,140 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    private void OnRunStarted(string name, OperationKind? kind)
+    {
+        _runningName = name;
+        _runningKind = kind;
+        LockMessage = ShellText.LockMessage(kind);
+        IsBusy = true;
+        StatusText = $"{name}…";
+        StatusState = Controls.StatusState.Running;
+        SyncProgress();
+    }
+
+    private void OnRunCompleted(string name, OperationResult result)
+    {
+        IsBusy = false;
+        _runningName = null;
+        _runningKind = null;
+        StatusText = ShellText.Completed(name, result);
+        StatusState = ShellText.CompletedState(result.Outcome);
+        SyncProgress();
+    }
+
+    private void OnProgressChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(ProgressTracker.OverallFraction):
+            case nameof(ProgressTracker.Stage):
+                SyncProgress();
+                break;
+            case nameof(ProgressTracker.CurrentItem) when IsBusy && _progress.CurrentItem.Length > 0:
+                StatusText = _progress.Stage.Length > 0
+                    ? $"{_progress.Stage}: {_progress.CurrentItem}"
+                    : _progress.CurrentItem;
+                break;
+        }
+    }
+
+    private void SyncProgress()
+    {
+        var fraction = IsBusy ? _progress.OverallFraction : null;
+        OverallProgress = fraction ?? 0;
+        IsProgressIndeterminate = IsBusy && fraction is null;
+        ProgressPercent = ShellText.StatusPercent(fraction);
+        var stage = _progress.Stage.Length > 0 ? _progress.Stage : _runningName;
+        WindowTitle = ShellText.WindowTitle(IsBusy, fraction, stage);
+        OnPropertyChanged(nameof(ShowStatusProgress));
+    }
+
+    private void OnUpdateStatusChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(UpdateStatusService.PendingCount) or nameof(UpdateStatusService.AppUpdate))
+        {
+            SyncUpdateStatus();
+        }
+    }
+
+    private void SyncUpdateStatus()
+    {
+        _updatesItem.BadgeText = ShellText.Badge(_updateStatus.PendingCount);
+        var update = _updateStatus.AppUpdate;
+        HasAppUpdate = update is not null;
+        VersionTip = update is null
+            ? "About this app and its updates"
+            : $"{ShellText.Version(update.Version)} is available";
+        if (update is null || SameVersion(update.Version, _guiSettings.Current.DismissedAppVersion))
+        {
+            _alerts.Remove(AppUpdateAlertId);
+            return;
+        }
+        var version = ShellText.Version(update.Version);
+        _alerts.Set(
+            new AppAlert(
+                AppUpdateAlertId,
+                AlertSeverity.Info,
+                $"Stalker GAMMA GUI {version} is available",
+                $"You have {VersionText}. Your settings and GAMMA install stay as they are.",
+                [
+                    new AlertAction("View", () => _navigation.Navigate(PageKey.Settings, ApplicationSection)),
+                    new AlertAction("Release notes", () => OpenReleaseNotes(update.ReleaseUrl)),
+                    new AlertAction("Later", () => _ = DismissAppUpdateAsync(update.Version)),
+                ],
+                Dismissible: false
+            )
+        );
+    }
+
+    private static bool SameVersion(string a, string? b) =>
+        b is not null && ShellText.Version(a).Equals(ShellText.Version(b), StringComparison.OrdinalIgnoreCase);
+
+    private void OpenReleaseNotes(string url)
+    {
+        var (ok, message) = _dialogs.OpenUrl(url);
+        if (!ok)
+        {
+            _log.Append($"Couldn't open the release notes: {message}");
+        }
+    }
+
+    private async Task DismissAppUpdateAsync(string version)
+    {
+        _alerts.Remove(AppUpdateAlertId);
+        _guiSettings.Current.DismissedAppVersion = version;
+        try
+        {
+            await _guiSettings.SaveAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.AppendFileOnly($"Couldn't save the skipped app version: {e.Message}");
+        }
+    }
+
+    private void SyncGameRunningAlert()
+    {
+        if (!_gameProcess.IsAnyRunning)
+        {
+            _alerts.Remove(GameRunningAlertId);
+            return;
+        }
+        _alerts.Set(
+            new AppAlert(
+                GameRunningAlertId,
+                AlertSeverity.Warning,
+                "Mod Organizer or the game is running",
+                "Close it before changing mods, profiles or applying updates. Mod Organizer will overwrite changes made while it is open.",
+                [],
+                Dismissible: false
+            )
+        );
+    }
+
     private void ShowDependencyAlert(string reason)
     {
-        var firstLine = reason.Split('\n', 2)[0].Trim();
+        var firstLine = ShellText.FirstLine(reason);
         _alerts.Set(
             new AppAlert(
                 DependencyAlertId,
@@ -312,7 +507,7 @@ public partial class MainViewModel : ViewModelBase
                 firstLine,
                 [
                     new AlertAction("Copy details", () => _ = _dialogs.CopyTextAsync(reason)),
-                    new AlertAction("Show details", () => LogPaneOpen = true, Primary: true),
+                    new AlertAction("Show details", Log.Show, Primary: true),
                 ],
                 Dismissible: true
             )
@@ -376,33 +571,22 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void Cancel() => _runner.Cancel();
 
+    /// <summary>The version in the rail footer opens the app's own settings and updates.</summary>
     [RelayCommand]
-    private void ToggleLogPane() => LogPaneOpen = !LogPaneOpen;
-
-    /// <summary>"See log" is useless if you can't get the log out of the app.</summary>
-    [RelayCommand]
-    private async Task CopyLogAsync()
-    {
-        if (await _dialogs.CopyTextAsync(string.Join('\n', LogLines)))
-        {
-            StatusText = $"Copied {LogLines.Count} log line(s) to the clipboard";
-        }
-    }
-
-    [RelayCommand]
-    private void ClearLog() => LogLines.Clear();
-
-    [RelayCommand]
-    private void OpenLogFile()
-    {
-        var (ok, message) = _dialogs.Reveal(_log.LogFilePath);
-        StatusText = ok ? $"Log folder: {message}" : message;
-    }
+    private void OpenAppSettings() => _navigation.Navigate(PageKey.Settings, ApplicationSection);
 
     private readonly OperationRunner _runner;
     private readonly LogService _log;
     private readonly NavigationService _navigation;
     private readonly AppAlertsService _alerts;
     private readonly IDialogService _dialogs;
+    private readonly ProgressTracker _progress;
+    private readonly GameProcessService _gameProcess;
+    private readonly UpdateStatusService _updateStatus;
+    private readonly GuiSettingsService _guiSettings;
+    private readonly NotificationService _notifications;
+    private readonly NavItem _updatesItem;
     private bool _syncingSelection;
+    private string? _runningName;
+    private OperationKind? _runningKind;
 }
