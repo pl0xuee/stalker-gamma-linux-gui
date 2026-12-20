@@ -34,7 +34,7 @@ public sealed class UpdateApplierTests : IDisposable
 
         public void BackupProgress(double fraction) => Events.Add($"backup {fraction}");
 
-        public void BackupFinished(BackupInfo? backup) => Events.Add(backup is null ? "backup skipped" : "backup done");
+        public void BackupFinished(BackupInfo backup) => Events.Add("backup done");
 
         public void BackupFailed(string reason) => Events.Add($"backup failed {reason}");
     }
@@ -78,16 +78,13 @@ public sealed class UpdateApplierTests : IDisposable
         );
 
     [Fact]
-    public async Task BackupNotSupported_StillApplies_AndReportsTheBackupMissing()
+    public async Task AnyBackupError_StopsTheUpdate()
     {
-        var backups = new FakeBackups(_ => throw new NotSupportedException("Backups aren't available yet."));
+        var backups = new FakeBackups(_ => throw new NotSupportedException("The path's format is not supported."));
 
-        var report = await Run(backups, backupFirst: true);
+        await Assert.ThrowsAsync<UpdateBackupException>(() => Run(backups, backupFirst: true));
 
-        Assert.True(report.BackupUnavailable);
-        Assert.Null(report.Backup);
-        Assert.Equal([(Options, false)], _applied);
-        Assert.Equal(["stage Backing up saves", "backup skipped", "stage Applying updates"], _progress.Events);
+        Assert.Empty(_applied);
     }
 
     [Fact]
@@ -103,7 +100,6 @@ public sealed class UpdateApplierTests : IDisposable
         var report = await Run(backups, backupFirst: true);
 
         Assert.Same(Made, report.Backup);
-        Assert.False(report.BackupUnavailable);
         Assert.Single(_applied);
         Assert.Equal(
             ["stage Backing up saves", "backup 0.5", "backup 1", "backup done", "stage Applying updates"],
@@ -133,7 +129,6 @@ public sealed class UpdateApplierTests : IDisposable
 
         Assert.Equal(0, backups.Calls);
         Assert.Null(report.Backup);
-        Assert.False(report.BackupUnavailable);
         Assert.Equal([(Options, true)], _applied);
         Assert.Equal(["stage Resuming the update"], _progress.Events);
     }

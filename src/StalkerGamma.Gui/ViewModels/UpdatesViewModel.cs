@@ -34,9 +34,6 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
 {
     public const string CheckSection = "check";
 
-    internal const string BackupSkippedNote =
-        "Your saves weren't backed up first: this build can't make backups. Copy your saves folder yourself before the next update.";
-
     public UpdatesViewModel(
         OperationRunner runner,
         SettingsService settings,
@@ -451,7 +448,7 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
             useGitRepoMirror: options.UseGitRepoMirror
         );
         RefreshResume();
-        ShowOutcome(result, sink.Backup, backupFirst && sink.BackupSkipped, resume ? 0 : count);
+        ShowOutcome(result, sink.Backup, resume ? 0 : count);
         if (result.Outcome == OperationOutcome.Succeeded)
         {
             _checks.ClearAfterApply();
@@ -462,16 +459,14 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
     }
 
     /// <summary>The page's own record of how the run ended, kept until the next check or run.</summary>
-    /// <param name="backupSkipped">A backup was asked for but this build can't make one.</param>
-    private void ShowOutcome(OperationResult result, BackupInfo? backup, bool backupSkipped, int count)
+    private void ShowOutcome(OperationResult result, BackupInfo? backup, int count)
     {
         _details = null;
         OutcomeCanResume = false;
         switch (result.Outcome)
         {
             case OperationOutcome.Succeeded:
-                // Applied, but without the safety net the player asked for: worth a warning.
-                OutcomeSeverity = backupSkipped ? CalloutSeverity.Warning : CalloutSeverity.Success;
+                OutcomeSeverity = CalloutSeverity.Success;
                 OutcomeTitle = "Updates applied";
                 var applied = count switch
                 {
@@ -510,10 +505,6 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
                         : NextStep(friendly.Message, "apply the updates again");
                 }
                 break;
-        }
-        if (backupSkipped)
-        {
-            OutcomeMessage = $"{Sentence(OutcomeMessage)} {BackupSkippedNote}";
         }
         OutcomeHasDetails = !string.IsNullOrEmpty(_details);
         HasOutcome = true;
@@ -692,13 +683,6 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
     internal static string NextStep(string advice, string step) =>
         advice.Replace("press Resume", step, StringComparison.Ordinal);
 
-    /// <summary>Ends <paramref name="s"/> with a full stop, so another sentence can follow it.</summary>
-    internal static string Sentence(string s)
-    {
-        var trimmed = s.TrimEnd();
-        return trimmed.Length == 0 || trimmed[^1] is '.' or '!' or '?' ? trimmed : trimmed + ".";
-    }
-
     private static string LowerFirst(string s) =>
         s.Length > 1 && char.IsUpper(s[0]) && !char.IsUpper(s[1]) ? char.ToLowerInvariant(s[0]) + s[1..] : s;
 
@@ -717,8 +701,6 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
 
         public BackupInfo? Backup { get; private set; }
 
-        public bool BackupSkipped { get; private set; }
-
         public void Stage(string stage) => Dispatcher.UIThread.Post(() => tracker.SetStage(stage));
 
         public void BackupProgress(double fraction) =>
@@ -726,18 +708,11 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
                 tracker.ReportRow(BackupRow, "Backing up", fraction, ProgressText.Percent(fraction), RowState.Active)
             );
 
-        public void BackupFinished(BackupInfo? backup)
+        public void BackupFinished(BackupInfo backup)
         {
             Backup = backup;
-            BackupSkipped = backup is null;
             Dispatcher.UIThread.Post(() =>
-                tracker.ReportRow(
-                    BackupRow,
-                    backup is null ? "Skipped" : "Backed up",
-                    1,
-                    backup is null ? "Not available in this build" : ProgressText.Bytes(backup.SizeBytes),
-                    RowState.Done
-                )
+                tracker.ReportRow(BackupRow, "Backed up", 1, ProgressText.Bytes(backup.SizeBytes), RowState.Done)
             );
         }
 

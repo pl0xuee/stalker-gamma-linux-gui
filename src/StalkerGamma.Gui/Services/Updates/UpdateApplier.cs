@@ -13,17 +13,15 @@ public interface IUpdateApplyProgress
     /// <summary>The saves backup's own progress, 0..1.</summary>
     void BackupProgress(double fraction);
 
-    /// <summary>The backup ended: <paramref name="backup"/> is null when this build can't make one.</summary>
-    void BackupFinished(BackupInfo? backup);
+    void BackupFinished(BackupInfo backup);
 
     /// <summary>The backup failed, so the update won't start.</summary>
     void BackupFailed(string reason);
 }
 
 /// <summary>What happened around the update itself.</summary>
-/// <param name="Backup">The backup made first, if one was asked for and made.</param>
-/// <param name="BackupUnavailable">A backup was asked for but this build can't make one.</param>
-public sealed record UpdateApplyReport(BackupInfo? Backup, bool BackupUnavailable);
+/// <param name="Backup">The backup made first, when one was asked for.</param>
+public sealed record UpdateApplyReport(BackupInfo? Backup);
 
 /// <summary>The saves backup failed, so the update didn't start.</summary>
 public sealed class UpdateBackupException(Exception inner)
@@ -69,7 +67,6 @@ public sealed class UpdateApplier
         }
 
         BackupInfo? backup = null;
-        var unavailable = false;
         if (backupFirst)
         {
             progress.Stage("Backing up saves");
@@ -77,26 +74,18 @@ public sealed class UpdateApplier
             {
                 backup = await _backups.CreateAsync(p, BackupReason, new Progress(progress), ct);
             }
-            catch (NotSupportedException e)
-            {
-                unavailable = true;
-                _log.Append($"Saves weren't backed up: {e.Message}");
-            }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 progress.BackupFailed(e.Message);
                 throw new UpdateBackupException(e);
             }
-            if (backup is not null)
-            {
-                _log.Append($"Saves backed up to {backup.Path}");
-            }
+            _log.Append($"Saves backed up to {backup.Path}");
             progress.BackupFinished(backup);
         }
 
         progress.Stage(resume ? "Resuming the update" : "Applying updates");
         await _apply(sp, p, options, resume, ct);
-        return new UpdateApplyReport(backup, unavailable);
+        return new UpdateApplyReport(backup);
     }
 
     // Synchronous on purpose: Progress<T> would post to whatever context created it.
