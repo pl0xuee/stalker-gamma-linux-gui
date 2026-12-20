@@ -11,17 +11,21 @@ public static class CurlHttp
         Path.GetDirectoryName(AppContext.BaseDirectory)
     );
 
-    private static readonly string PathToCacert = Path.Join(CurDir, "cacert.pem");
+    private static readonly string PathToCacert = CaBundle.Resolve(
+        Path.Join(CurDir, "cacert.pem"),
+        File.Exists
+    );
 
     public static IEnumerable<string> FetchLines(
         string url,
         Action<double>? onSpeed = null,
         bool http3 = false,
         Action<string>? onHttpVersion = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        BrowserSession? session = null
     )
     {
-        using var reader = new StringReader(Fetch(url, onSpeed, http3, onHttpVersion, ct));
+        using var reader = new StringReader(Fetch(url, onSpeed, http3, onHttpVersion, ct, session));
         while (reader.ReadLine() is { } line)
             yield return line;
     }
@@ -31,8 +35,9 @@ public static class CurlHttp
         Action<double>? onSpeed = null,
         bool http3 = false,
         Action<string>? onHttpVersion = null,
-        CancellationToken ct = default
-    ) => FetchResponse(url, onSpeed, http3, onHttpVersion, ct).Body;
+        CancellationToken ct = default,
+        BrowserSession? session = null
+    ) => FetchResponse(url, onSpeed, http3, onHttpVersion, ct, session).Body;
 
     /// <summary>
     /// Fetches a url and returns its body with the HTTP status code. Error statuses aren't thrown
@@ -43,7 +48,8 @@ public static class CurlHttp
         Action<double>? onSpeed = null,
         bool http3 = false,
         Action<string>? onHttpVersion = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        BrowserSession? session = null
     )
     {
         IntPtr handle = LibCurl.curl_easy_init();
@@ -56,9 +62,10 @@ public static class CurlHttp
         var writePin = GCHandle.Alloc(body);
         var xferPin = InstallXferCallback(handle, ct, onSpeed: onSpeed);
         var errBuf = AllocErrorBuffer();
+        var headerList = IntPtr.Zero;
         try
         {
-            LibCurl.curl_easy_impersonate(handle, Impersonation, 1);
+            headerList = Impersonate(handle, session);
             LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_ACCEPT_ENCODING, "");
             LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_URL, url);
             LibCurl.curl_easy_setopt_cb(handle, LibCurl.CURLOPT_WRITEFUNCTION, OnWrite);
@@ -70,6 +77,7 @@ public static class CurlHttp
             LibCurl.curl_easy_setopt_long(handle, LibCurl.CURLOPT_FOLLOWLOCATION, 1L);
             LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_CAINFO, PathToCacert);
             ApplyTimeouts(handle);
+            ApplyDnsServers(handle);
             LibCurl.curl_easy_setopt_ptr(handle, LibCurl.CURLOPT_ERRORBUFFER, errBuf);
             if (http3)
                 LibCurl.curl_easy_setopt_long(
@@ -97,6 +105,8 @@ public static class CurlHttp
             if (xferPin.IsAllocated)
                 xferPin.Free();
             LibCurl.curl_easy_cleanup(handle);
+            // freed after the handle, which uses it until then
+            LibCurl.curl_slist_free_all(headerList);
             Marshal.FreeHGlobal(errBuf);
         }
     }
@@ -105,7 +115,8 @@ public static class CurlHttp
         string url,
         bool http3 = false,
         Action<string>? onHttpVersion = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        BrowserSession? session = null
     )
     {
         IntPtr handle = LibCurl.curl_easy_init();
@@ -116,9 +127,10 @@ public static class CurlHttp
         var headerPin = GCHandle.Alloc(headers);
         var xferPin = InstallXferCallback(handle, ct);
         var errBuf = AllocErrorBuffer();
+        var headerList = IntPtr.Zero;
         try
         {
-            LibCurl.curl_easy_impersonate(handle, Impersonation, 1);
+            headerList = Impersonate(handle, session);
             LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_URL, url);
             LibCurl.curl_easy_setopt_cb(handle, LibCurl.CURLOPT_HEADERFUNCTION, OnHeader);
             LibCurl.curl_easy_setopt_ptr(
@@ -129,6 +141,7 @@ public static class CurlHttp
             LibCurl.curl_easy_setopt_long(handle, LibCurl.CURLOPT_NOBODY, 1L);
             LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_CAINFO, PathToCacert);
             ApplyTimeouts(handle);
+            ApplyDnsServers(handle);
             LibCurl.curl_easy_setopt_ptr(handle, LibCurl.CURLOPT_ERRORBUFFER, errBuf);
             if (http3)
                 LibCurl.curl_easy_setopt_long(
@@ -152,8 +165,33 @@ public static class CurlHttp
             if (xferPin.IsAllocated)
                 xferPin.Free();
             LibCurl.curl_easy_cleanup(handle);
+            // freed after the handle, which uses it until then
+            LibCurl.curl_slist_free_all(headerList);
             Marshal.FreeHGlobal(errBuf);
         }
+    }
+
+    /// <summary>
+    /// Impersonates a browser: the session's when there is one, otherwise this run's random choice.
+    /// </summary>
+    /// <returns>The header list the handle uses, to free after it's cleaned up</returns>
+    private static IntPtr Impersonate(IntPtr handle, BrowserSession? session)
+    {
+        var target = session?.Impersonation ?? Impersonation;
+        // an unknown target fails here, and the request would go out as plain curl
+        if (LibCurl.curl_easy_impersonate(handle, target, 1) != LibCurl.CURLE_OK)
+            throw new InvalidOperationException($"curl-impersonate can't impersonate {target}");
+        if (session is null)
+            return IntPtr.Zero;
+
+        LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_COOKIE, session.Cookie);
+        // A header set here replaces the impersonation's header of the same name, in its place
+        // in the browser's header order
+        var headerList = LibCurl.curl_slist_append(IntPtr.Zero, $"User-Agent: {session.UserAgent}");
+        if (headerList == IntPtr.Zero)
+            throw new InvalidOperationException("curl_slist_append failed");
+        LibCurl.curl_easy_setopt_ptr(handle, LibCurl.CURLOPT_HTTPHEADER, headerList);
+        return headerList;
     }
 
     /// <summary>
@@ -174,6 +212,25 @@ public static class CurlHttp
             LibCurl.CURLOPT_LOW_SPEED_TIME,
             (long)StallTimeout.TotalSeconds
         );
+    }
+
+    /// <summary>
+    /// Resolves hosts with <see cref="CurlDns.Servers" /> instead of the system's resolver when set.
+    /// Needs a libcurl built with c-ares, as curl-impersonate's releases are.
+    /// </summary>
+    private static void ApplyDnsServers(IntPtr handle)
+    {
+        if (CurlDns.Servers is not { } servers)
+            return;
+        var code = LibCurl.curl_easy_setopt_str(handle, LibCurl.CURLOPT_DNS_SERVERS, servers);
+        if (code == LibCurl.CURLE_NOT_BUILT_IN)
+            throw new InvalidOperationException(
+                "This libcurl-impersonate wasn't built with c-ares, so it can't use custom DNS servers"
+            );
+        if (code != LibCurl.CURLE_OK)
+            throw new InvalidOperationException(
+                $"curl rejected the DNS servers \"{servers}\": {Marshal.PtrToStringUTF8(LibCurl.curl_easy_strerror(code))}"
+            );
     }
 
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
@@ -265,10 +322,11 @@ public static class CurlHttp
 
     private static readonly HashSet<string> Impersonations =
     [
-        "chrome145",
-        "chrome142",
-        // "firefox147",
-        "safari2601",
+        "chrome152",
+        "chrome152_macos",
+        "chrome151",
+        "chrome151_macos",
+        "safari270",
     ];
 
     // choose an impersonation randomly to be used for this session's requests to moddb

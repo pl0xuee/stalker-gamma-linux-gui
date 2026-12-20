@@ -270,28 +270,22 @@ public class GammaInstaller(
             ? [args.AnomalyRecord, .. args.GroupedAddonRecords]
             : [.. args.GroupedAddonRecords];
 
+        var modOrganizer = new ModOrganizerRecord(
+            DownloadModOrganizerService,
+            gammaProgress,
+            args.Mo2Version,
+            args.Cache,
+            args.Gamma,
+            args.SkipInstalledModOrganizer
+        );
+
         ConcurrentBag<IDownloadableRecord> brokenAddons = [];
         await RunBatchAsync(
             args.CancellationToken,
             [
                 ct => ProcessAddonsAsync(mainBatchRecords, brokenAddons, args.Minimal, ct),
                 // it only replaces its own files in the GAMMA folder, which nothing else writes to
-                async ct =>
-                {
-                    await InstallModOrganizerAsync(args, ct);
-                    if (args.Minimal)
-                    {
-                        DownloadModOrganizerService.DeleteArchive(args.Cache);
-                    }
-                    gammaProgress.IncrementCompletedMods(
-                        global::Stalker
-                            .Gamma
-                            .ModOrganizer
-                            .DownloadModOrganizer
-                            .DownloadModOrganizerService
-                            .ProgressName
-                    );
-                },
+                ct => ProcessModOrganizerAsync(modOrganizer, brokenAddons, args.Minimal, ct),
                 .. specialRepos.Select<IDownloadableRecord, Func<CancellationToken, Task>>(record =>
                     ct =>
                         DownloadSpecialRepoAsync(
@@ -378,7 +372,7 @@ public class GammaInstaller(
 
     /// <summary>
     /// Runs the work concurrently. The first failure cancels the rest, so a broken special repo or
-    /// a Cloudflare challenge stops the install right away instead of after every addon downloads.
+    /// a Cloudflare challenge or DNS failure stops the install right away instead of after every addon downloads.
     /// </summary>
     internal static async Task RunBatchAsync(
         CancellationToken cancellationToken,
@@ -447,9 +441,9 @@ public class GammaInstaller(
                     brokenAddon.DeleteArchive();
                 }
             }
-            // a challenge fails every ModDB addon the same way, so there's no point going on
+            // a challenge or DNS failure fails every ModDB addon the same way, so there's no point going on
             catch (Exception e)
-                when (e is not CloudflareChallengeException and not OperationCanceledException)
+                when (e is not StopInstallException and not OperationCanceledException)
             {
                 failures.Add((brokenAddon.Name, e));
             }
@@ -525,24 +519,16 @@ public class GammaInstaller(
         await record.ExpandFilesAsync(cancellationToken);
     }
 
-    protected virtual async Task InstallModOrganizerAsync(
-        GammaInstallerArgs args,
+    /// <summary>
+    /// Installs Mod Organizer. Like an addon, it's retried after the others when it fails,
+    /// instead of cancelling them.
+    /// </summary>
+    protected virtual Task ProcessModOrganizerAsync(
+        IDownloadableRecord modOrganizer,
+        ConcurrentBag<IDownloadableRecord> brokenAddons,
+        bool minimal,
         CancellationToken cancellationToken
-    )
-    {
-        await DownloadModOrganizerService.DownloadAsync(
-            cachePath: args.Cache,
-            extractPath: args.Gamma,
-            version: args.Mo2Version!,
-            cancellationToken: cancellationToken
-        );
-        await DownloadModOrganizerService.ExtractAsync(
-            version: args.Mo2Version!,
-            cachePath: args.Cache,
-            extractPath: args.Gamma,
-            cancellationToken: cancellationToken
-        );
-    }
+    ) => ProcessAddonsAsync([modOrganizer], brokenAddons, minimal, cancellationToken);
 
     /// <summary>
     /// The modlist.txt to install, from --mod-list-path or else the profile's url, or null to keep
@@ -707,7 +693,7 @@ public class GammaInstaller(
                     }
                 }
                 catch (Exception e)
-                    when (e is not CloudflareChallengeException and not OperationCanceledException)
+                    when (e is not StopInstallException and not OperationCanceledException)
                 {
                     gammaProgress.OnWarning(
                         new GammaProgress.GammaInstallWarningEventArgs
