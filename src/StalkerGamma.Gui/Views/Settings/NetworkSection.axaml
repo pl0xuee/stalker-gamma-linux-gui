@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             x:Class="StalkerGamma.Gui.Views.Settings.NetworkSection"
+             x:DataType="vm:NetworkSettingsViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.step">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="{StaticResource Brush.AmberTint}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.AmberEdge}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+        </Style>
+        <Style Selector="Border.step > TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Amber}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Network"/>
+                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                           Text="Two ways past Cloudflare when ModDB blocks downloads. Use one or the other; most players need neither."/>
+            </StackPanel>
+
+            <!-- Workaround server -->
+            <StackPanel Spacing="8">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="strong" Text="Cloudflare workaround server"/>
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                               Text="The address of a stalker-gamma-cli-server you run or trust. ModDB downloads go through it."/>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Classes="mono" Text="{Binding ServerUrl}" PlaceholderText="http://localhost:5000"/>
+                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Save" Command="{Binding SaveServerCommand}"/>
+                    <Button Grid.Column="2" Classes="ghost" Margin="4,0,0,0" Content="Clear"
+                            Command="{Binding ClearServerCommand}"/>
+                </Grid>
+                <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding ServerError}"
+                           IsVisible="{Binding ServerError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <DockPanel IsVisible="{Binding ServerStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <PathIcon Classes="small success" Data="{StaticResource Icon.Check}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
+                    <TextBlock Classes="caption success" Text="{Binding ServerStatus}" TextWrapping="Wrap"/>
+                </DockPanel>
+            </StackPanel>
+
+            <Border Classes="divider"/>
+
+            <!-- Browser clearance -->
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="strong" Text="Browser clearance (ModDB)"/>
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                               Text="Lets downloads use the pass your browser gets after ModDB's check. Saved only on this computer."/>
+                </StackPanel>
+
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="step"><TextBlock Text="1"/></Border>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="small" TextWrapping="Wrap"
+                                       Text="Open ModDB in your browser and wait until the check passes."/>
+                            <Button Classes="ghost small" HorizontalAlignment="Left" Command="{Binding OpenModDbCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Classes="small" Data="{StaticResource Icon.Globe}"/>
+                                    <TextBlock Text="Open ModDB"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="step"><TextBlock Text="2"/></Border>
+                        <TextBlock Grid.Column="1" Classes="small" TextWrapping="Wrap"
+                                   Text="In the browser's developer tools, copy the value of the cf_clearance cookie for www.moddb.com. The whole Cookie header works too."/>
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="step"><TextBlock Text="3"/></Border>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock Classes="small" TextWrapping="Wrap"
+                                       Text="Copy the same browser's User-Agent. The cookie only works with it."/>
+                            <Button Classes="ghost small" HorizontalAlignment="Left" Command="{Binding OpenWikiCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Classes="small" Data="{StaticResource Icon.ExternalLink}"/>
+                                    <TextBlock Text="Step-by-step guide"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding LinkError}"
+                           IsVisible="{Binding LinkError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="small" Text="cf_clearance cookie"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Classes="mono" Text="{Binding Cookie}" PasswordChar="•"
+                                 RevealPassword="{Binding RevealCookie}"
+                                 PlaceholderText="Paste the cookie value or the Cookie header"/>
+                        <ToggleButton Grid.Column="1" Classes="ghost" Margin="8,0,0,0" MinWidth="64"
+                                      IsChecked="{Binding RevealCookie}"
+                                      ToolTip.Tip="Show or hide the cookie">
+                            <Panel>
+                                <TextBlock Text="Show" IsVisible="{Binding !RevealCookie}"/>
+                                <TextBlock Text="Hide" IsVisible="{Binding RevealCookie}"/>
+                            </Panel>
+                        </ToggleButton>
+                    </Grid>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="small" Text="User-Agent"/>
+                    <TextBox Classes="mono" Text="{Binding UserAgent}"
+                             PlaceholderText="Mozilla/5.0 (X11; Linux x86_64) …"/>
+                </StackPanel>
+
+                <WrapPanel>
+                    <Button Content="Save clearance" Command="{Binding SaveClearanceCommand}" Margin="0,0,8,0"/>
+                    <Button Classes="ghost" Content="Forget" Command="{Binding ForgetClearanceCommand}"/>
+                </WrapPanel>
+
+                <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding ClearanceError}"
+                           IsVisible="{Binding ClearanceError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ItemsControl ItemsSource="{Binding ClearanceWarnings}"
+                              IsVisible="{Binding HasClearanceWarnings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <DockPanel Margin="0,0,0,4">
+                                <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
+                                <TextBlock Classes="caption amber" TextWrapping="Wrap" Text="{Binding}"/>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel IsVisible="{Binding ClearanceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <PathIcon Classes="small success" Data="{StaticResource Icon.Check}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
+                    <TextBlock Classes="caption success" Text="{Binding ClearanceStatus}" TextWrapping="Wrap"/>
+                </DockPanel>
+                <DockPanel IsVisible="{Binding EnvironmentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <PathIcon Classes="small info" Data="{StaticResource Icon.Info}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
+                    <TextBlock Classes="caption info" Text="{Binding EnvironmentNote}" TextWrapping="Wrap"/>
+                </DockPanel>
+                <TextBlock Classes="caption subtle" TextWrapping="Wrap"
+                           Text="Expires after a while; repeat these steps if downloads are blocked again."/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

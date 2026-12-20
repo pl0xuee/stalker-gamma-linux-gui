@@ -25,18 +25,11 @@
             transform="rotate(240)"/>
       <circle r="17" cx="0" cy="0"/>
     </g>
-    <!-- stencil ticks: break the ring like a worn hazard decal -->
+    <!-- stencil ticks: break each blade like a worn hazard decal, kept inside the blade ring -->
     <g stroke="#161C18" stroke-width="7">
-      <line x1="0" y1="-76" x2="0" y2="-26"/>
-      <line x1="-65.8" y1="38" x2="-22.5" y2="13"/>
-      <line x1="65.8" y1="38" x2="22.5" y2="13"/>
+      <line x1="0" y1="-69" x2="0" y2="-38"/>
+      <line x1="0" y1="-69" x2="0" y2="-38" transform="rotate(120)"/>
+      <line x1="0" y1="-69" x2="0" y2="-38" transform="rotate(240)"/>
     </g>
-  </g>
-
-  <!-- corner data tick, PDA vibe -->
-  <g fill="#8A9484">
-    <rect x="196" y="212" width="8" height="12"/>
-    <rect x="208" y="206" width="8" height="18"/>
-    <rect x="220" y="200" width="8" height="24"/>
   </g>
 </svg>

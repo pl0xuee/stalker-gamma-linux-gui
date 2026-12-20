@@ -7,4 +7,6 @@ artifacts/
 publish/
 *.AppImage
 appimagetool-*.AppImage
-packaging/StalkerGammaGui.AppDir/usr/
+packaging/StalkerGammaGui.AppDir/usr/bin/
+# scripts/setup-deps.sh with no argument
+.deps/

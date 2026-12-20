@@ -9,5 +9,8 @@ public static class DesktopServiceRegistration
     public static IServiceCollection AddDesktopServices(this IServiceCollection services) =>
         services
             .AddSingleton<AppUpdateService>()
+            .AddSingleton<DesktopIntegrationService>()
+            .AddSingleton<DesktopIntegrationOffer>()
+            .AddSingleton<IStartupTask>(sp => sp.GetRequiredService<DesktopIntegrationOffer>())
             .AddSingleton<SettingsViewModel>();
 }

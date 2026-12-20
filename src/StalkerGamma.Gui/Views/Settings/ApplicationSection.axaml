@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             x:Class="StalkerGamma.Gui.Views.Settings.ApplicationSection"
+             x:DataType="vm:ApplicationSettingsViewModel">
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Application"/>
+                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                           Text="Updates, notifications and help for this app."/>
+            </StackPanel>
+
+            <!-- Version and app updates -->
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="{Binding AppTitle}"/>
+                        <TextBlock Classes="caption mono muted" Text="{Binding EngineText}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding CheckForUpdateCommand}"
+                            IsEnabled="{Binding !IsDownloading}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Refresh}"/>
+                            <TextBlock Text="Check for app updates"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" Spacing="8"
+                            IsVisible="{Binding UpdateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <c:StatusIcon State="Running" VerticalAlignment="Center" IsVisible="{Binding IsChecking}"/>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Classes.danger="{Binding UpdateFailed}"
+                               Text="{Binding UpdateText}"/>
+                </StackPanel>
+
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsDownloading}">
+                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding DownloadProgress}" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="ghost small" Margin="12,0,0,0" Content="Cancel"
+                            Command="{Binding UpdateAndRestartCancelCommand}"/>
+                </Grid>
+
+                <WrapPanel IsVisible="{Binding HasReleasePage}">
+                    <Button Command="{Binding UpdateAndRestartCommand}" IsVisible="{Binding CanUpdate}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Download}"/>
+                            <TextBlock Text="Update &amp; restart"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Command="{Binding OpenReleasePageCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.ExternalLink}"/>
+                            <TextBlock Text="What's new"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </StackPanel>
+
+            <Border Classes="divider"/>
+
+            <StackPanel Spacing="10">
+                <CheckBox IsChecked="{Binding CheckUpdatesOnStartup}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Check for updates when the app starts"/>
+                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                   Text="Looks for new versions of GAMMA and this app. Nothing is installed until you say so."/>
+                    </StackPanel>
+                </CheckBox>
+                <CheckBox IsChecked="{Binding NotifyOnFinish}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Notify me when long tasks finish"/>
+                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                   Text="A desktop notification when an install or update ends."/>
+                    </StackPanel>
+                </CheckBox>
+            </StackPanel>
+
+            <!-- Application menu entry, only for the AppImage -->
+            <StackPanel Spacing="16" IsVisible="{Binding ShowsDesktopEntry}">
+                <Border Classes="divider"/>
+                <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Classes="large muted" Data="{StaticResource Icon.Monitor}" VerticalAlignment="Top"
+                              Margin="0,0,14,0"/>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="strong" Text="Application menu"/>
+                            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding DesktopText}"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button Command="{Binding AddToMenuCommand}" IsVisible="{Binding DesktopNeedsAdding}"
+                                    Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Plus}"/>
+                                    <TextBlock Text="{Binding DesktopAddText}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost" Command="{Binding RemoveFromMenuCommand}"
+                                    IsVisible="{Binding DesktopInstalled}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Minus}"/>
+                                    <TextBlock Text="Remove"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                        <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding DesktopError}"
+                                   IsVisible="{Binding DesktopError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <Border Classes="divider"/>
+
+            <!-- Files and diagnostics -->
+            <StackPanel Spacing="8">
+                <WrapPanel>
+                    <Button Classes="ghost" Command="{Binding OpenConfigFolderCommand}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Folder}"/>
+                            <TextBlock Text="Open config folder"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Command="{Binding OpenLogCommand}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Terminal}"/>
+                            <TextBlock Text="Open log"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Command="{Binding CopyDiagnosticsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Copy}"/>
+                            <TextBlock Text="Copy diagnostics"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+                <TextBlock Classes="caption muted" TextWrapping="Wrap">
+                    <Run Text="Settings live in"/>
+                    <Run FontFamily="{StaticResource FontFamily.Mono}" Text="{Binding ConfigDirText}"/><Run Text=". Diagnostics hold versions, paths and the end of the log, never your ModDB cookie."/>
+                </TextBlock>
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ActionText}"
+                           Classes.danger="{Binding ActionFailed}" Classes.success="{Binding !ActionFailed}"
+                           IsVisible="{Binding ActionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

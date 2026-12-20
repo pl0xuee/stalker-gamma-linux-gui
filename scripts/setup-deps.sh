@@ -3,11 +3,14 @@
 # in the layout it expects (relative to the app executable):
 #   <target>/libcurl-impersonate.so   <target>/cacert.pem   <target>/resources/7z.so
 #
-# Usage: scripts/setup-deps.sh <target-dir>
+# Usage: scripts/setup-deps.sh [target-dir]
+# Without a target they go to .deps/ in the repository (git-ignored). For `dotnet run`, copy them
+# next to the built app; see "Building from source" in README.md.
 # Idempotent: skips anything already present.
 set -euo pipefail
 
-TARGET="${1:?usage: setup-deps.sh <target-dir>}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TARGET="${1:-$ROOT/.deps}"
 mkdir -p "$TARGET/resources"
 
 CURL_IMPERSONATE_VERSION="v2.3.3"

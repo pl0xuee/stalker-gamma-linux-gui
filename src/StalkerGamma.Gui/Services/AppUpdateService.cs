@@ -23,10 +23,22 @@ public class AppUpdateService(IHttpClientFactory hcf)
     public const string RepoOwner = "pl0xuee";
     public const string RepoName = "stalker-gamma-linux-gui";
 
-    public static string CurrentVersion =>
-        Assembly.GetExecutingAssembly().GetName().Version is { } v
-            ? $"{v.Major}.{v.Minor}.{v.Build}"
-            : "0.0.0";
+    /// <summary>The version this build was stamped with, e.g. "0.3.0" or "0.3.0-rc1".</summary>
+    public static string CurrentVersion { get; } = ReadCurrentVersion();
+
+    private static string ReadCurrentVersion()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        // The informational version keeps a pre-release suffix; the build adds "+<commit>".
+        var informational = assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion.Split('+')[0];
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            return informational;
+        }
+        return assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
+    }
 
     /// <summary>The AppImage file we were launched from; null when not running as an AppImage.</summary>
     public static string? InstalledAppImagePath => Environment.GetEnvironmentVariable("APPIMAGE");
@@ -62,11 +74,84 @@ public class AppUpdateService(IHttpClientFactory hcf)
                 }
             }
         }
-        var hasUpdate =
-            Version.TryParse(tag.TrimStart('v', 'V'), out var latest)
-            && Version.TryParse(CurrentVersion, out var current)
-            && latest > current;
-        return new AppUpdateCheck(hasUpdate, CurrentVersion, tag, url, assetUrl, assetSha256);
+        return new AppUpdateCheck(IsNewer(tag, CurrentVersion), CurrentVersion, tag, url, assetUrl, assetSha256);
+    }
+
+    /// <summary>
+    /// Whether release <paramref name="tag"/> ("v0.3.0", "0.3.0-rc2") is newer than
+    /// <paramref name="current"/>, by semantic versioning: a pre-release comes before its release,
+    /// and "rc10" after "rc9". False when either can't be read as a version.
+    /// </summary>
+    internal static bool IsNewer(string tag, string current) =>
+        TryParse(tag, out var latest)
+        && TryParse(current, out var running)
+        && Compare(latest, running) > 0;
+
+    private static bool TryParse(string text, out (Version Core, string[] Pre) version)
+    {
+        version = default;
+        var trimmed = text.Trim().TrimStart('v', 'V').Split('+')[0];
+        var dash = trimmed.IndexOf('-');
+        var core = dash < 0 ? trimmed : trimmed[..dash];
+        var pre = dash < 0 ? "" : trimmed[(dash + 1)..];
+        if (!Version.TryParse(core, out var parsed) || (dash >= 0 && pre.Length == 0))
+        {
+            return false;
+        }
+        // 0.3 and 0.3.0 are the same release.
+        parsed = new Version(parsed.Major, parsed.Minor, Math.Max(parsed.Build, 0));
+        version = (parsed, pre.Length == 0 ? [] : pre.Split('.'));
+        return true;
+    }
+
+    private static int Compare((Version Core, string[] Pre) a, (Version Core, string[] Pre) b)
+    {
+        var core = a.Core.CompareTo(b.Core);
+        if (core != 0)
+        {
+            return core;
+        }
+        // A release is newer than any of its pre-releases.
+        if (a.Pre.Length == 0 || b.Pre.Length == 0)
+        {
+            return a.Pre.Length == b.Pre.Length ? 0
+                : a.Pre.Length == 0 ? 1
+                : -1;
+        }
+        for (var i = 0; i < Math.Min(a.Pre.Length, b.Pre.Length); i++)
+        {
+            var part = ComparePart(a.Pre[i], b.Pre[i]);
+            if (part != 0)
+            {
+                return part;
+            }
+        }
+        return a.Pre.Length.CompareTo(b.Pre.Length);
+    }
+
+    /// <summary>Numbers compare as numbers, and so do trailing numbers after the same word.</summary>
+    private static int ComparePart(string a, string b)
+    {
+        var (aWord, aNumber) = SplitTrailingNumber(a);
+        var (bWord, bNumber) = SplitTrailingNumber(b);
+        var word = string.CompareOrdinal(aWord, bWord);
+        if (word != 0)
+        {
+            return word;
+        }
+        return (aNumber ?? -1).CompareTo(bNumber ?? -1);
+    }
+
+    private static (string Word, long? Number) SplitTrailingNumber(string part)
+    {
+        var start = part.Length;
+        while (start > 0 && char.IsAsciiDigit(part[start - 1]))
+        {
+            start--;
+        }
+        return start < part.Length && long.TryParse(part[start..], out var n)
+            ? (part[..start], n)
+            : (part, null);
     }
 
     /// <summary>
@@ -158,5 +243,5 @@ public class AppUpdateService(IHttpClientFactory hcf)
         }
     }
 
-    private readonly HttpClient _httpClient = hcf.CreateClient("dlAddon");
+    private readonly HttpClient _httpClient = hcf.CreateClient(GuiHttp.ClientName);
 }
