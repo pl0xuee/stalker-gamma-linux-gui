@@ -9,6 +9,10 @@ public static class UpdatesServiceRegistration
     public static IServiceCollection AddUpdatesServices(this IServiceCollection services) =>
         services
             .AddSingleton<GetRemoteGitRepoCommit>()
+            .AddSingleton<GammaChangelogService>()
+            .AddSingleton<UpdateCheckService>()
+            .AddSingleton<UpdateCheckCoordinator>()
+            .AddSingleton<UpdateApplier>()
             .AddSingleton<UpdatesViewModel>()
             .AddSingleton<BackgroundUpdateChecker>()
             .AddSingleton<IStartupTask>(sp => sp.GetRequiredService<BackgroundUpdateChecker>());

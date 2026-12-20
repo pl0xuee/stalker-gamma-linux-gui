@@ -8,7 +8,8 @@ namespace StalkerGamma.Gui.Services;
 
 /// <summary>
 /// Vendored from stalker-gamma-cli/Services/GetRemoteGitRepoCommit.cs, simplified: reads only the
-/// commit sha from the GitHub API instead of deserializing the full commit DTO graph.
+/// commit sha from the GitHub API instead of deserializing the full commit DTO graph. Uses the
+/// app's own client, which identifies the app to GitHub and doesn't retry a rate-limit refusal.
 /// </summary>
 public class GetRemoteGitRepoCommit(IHttpClientFactory hcf)
 {
@@ -32,5 +33,5 @@ public class GetRemoteGitRepoCommit(IHttpClientFactory hcf)
         return doc.RootElement[0].GetProperty("sha").GetString();
     }
 
-    private readonly HttpClient _httpClient = hcf.CreateClient("dlAddon");
+    private readonly HttpClient _httpClient = hcf.CreateClient(GuiHttp.ClientName);
 }
