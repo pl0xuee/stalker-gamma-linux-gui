@@ -43,6 +43,7 @@ public sealed class GuiSettingsServiceTests : IDisposable
             LaunchMode = SteamLaunchMode.StraightIn,
             DxVariant = DxVariant.Dx11,
             MangoHud = true,
+            ExtraComponents = false,
         };
         await service.SaveAsync();
 
@@ -54,6 +55,17 @@ public sealed class GuiSettingsServiceTests : IDisposable
         Assert.Equal(service.Current.LastUpdateOptions, reloaded.LastUpdateOptions);
         Assert.Equal(service.Current.Steam["/games/gamma"], reloaded.Steam["/games/gamma"]);
         Assert.Contains("\"StraightIn\"", File.ReadAllText(SettingsFile));
+    }
+
+    [Fact]
+    public void SteamChoiceSavedBeforeExtraComponents_KeepsThemOn()
+    {
+        File.WriteAllText(SettingsFile, """{ "Steam": { "/games/gamma": { "GameMode": true } } }""");
+
+        var choice = Create().Current.Steam["/games/gamma"];
+
+        Assert.True(choice.GameMode);
+        Assert.True(choice.ExtraComponents);
     }
 
     [Fact]

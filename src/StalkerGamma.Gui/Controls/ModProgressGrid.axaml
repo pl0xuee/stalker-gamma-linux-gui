@@ -47,7 +47,7 @@
                                     </Style>
                                 </Grid.Styles>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" MinWidth="180" />
+                                    <ColumnDefinition Width="2*" MinWidth="220" />
                                     <ColumnDefinition Width="112" />
                                     <ColumnDefinition Width="*" MinWidth="120" />
                                     <ColumnDefinition Width="100" />
@@ -77,7 +77,7 @@
                                     <Border Classes="row" Padding="20,0">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="2*" MinWidth="180" />
+                                                <ColumnDefinition Width="2*" MinWidth="220" />
                                                 <ColumnDefinition Width="112" />
                                                 <ColumnDefinition Width="*" MinWidth="120" />
                                                 <ColumnDefinition Width="100" />

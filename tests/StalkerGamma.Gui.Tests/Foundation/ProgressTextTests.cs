@@ -84,4 +84,13 @@ public class ProgressTextTests
         Assert.Equal("1.5 KB", ProgressText.Stats(0, 0, "mods", 1536, 0, 0, TimeSpan.FromSeconds(-1)));
         Assert.Equal("", ProgressText.Stats(0, 0, "mods", 0, 0, 0, null));
     }
+
+    [Fact]
+    public void Stats_ShowsOnlyBytesDoneWhileTheKnownTotalTrails()
+    {
+        // Sizes become known as downloads start, so the total can lag behind what is done.
+        Assert.Equal("142.7 MB", ProgressText.Stats(0, 0, "", 149_632_614, 149_632_614, 0, null));
+        Assert.Equal("142.7 MB", ProgressText.Stats(0, 0, "", 149_632_614, 100_000_000, 0, null));
+        Assert.Equal("95.4 MB of 142.7 MB", ProgressText.Stats(0, 0, "", 100_000_000, 149_632_614, 0, null));
+    }
 }

@@ -81,6 +81,18 @@ CLI-side helpers ported into the GUI: `FullInstallCmd`, `UpdateCmds`, `AnomalyIn
 `build/linux/Makefile` (the Makefile pins no hashes, so ours come from GitHub's published asset
 digests).
 
+## Vendored tests
+
+`tests/Stalker.Gamma.Tests/` and `tests/LibSevenZip.Tests/` are upstream's engine tests from the
+same release, built and run with the rest of the solution. Two local changes:
+
+- `tests/Stalker.Gamma.Tests/TempDir.cs` creates its folders under the test output folder instead
+  of the system temp folder: the Anomaly installer tests need about 10 GB free, which a RAM-backed
+  `/tmp` often lacks.
+- `tests/Stalker.Gamma.Tests/LocalPatchRegressionTests.cs` is ours. It covers the security patches
+  in the table above (symlinked folders in `DirUtils`, the `ExtractBlobs` path guard), so a re-sync
+  that drops one fails the build's tests.
+
 ## Re-syncing with upstream
 
 In a clone of upstream:
@@ -93,4 +105,7 @@ In a clone of upstream:
    command, option or helper either changes the GUI location listed, or gets a new row.
 4. `git diff <old> <new> -- build/linux/Makefile` for curl-impersonate and 7-Zip version bumps;
    update `scripts/setup-deps.sh` and verify the new SHA-256 against GitHub's asset digest.
-5. Update the source commit above and the engine version in the README.
+5. Copy upstream's test projects over `tests/Stalker.Gamma.Tests` and `tests/LibSevenZip.Tests`,
+   keeping the two local changes listed under Vendored tests.
+6. Update the source commit above and the engine version in the README.
+7. `dotnet test StalkerGamma.Gui.slnx`: the engine, 7-Zip and GUI tests must all pass.

@@ -516,7 +516,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             return;
         }
         FlushSave();
-        var ctx = _preflight.ToContext(pf, tool, AppName.Trim(), p, BuildChoice(), ExtraComponents, _host);
+        var ctx = _preflight.ToContext(pf, tool, AppName.Trim(), p, BuildChoice(), _host);
         var adding = !InSteam;
         BeginSteps(adding ? "ADDING TO STEAM" : "UPDATING STEAM SETUP", SteamIntegrationService.StepNames, 0);
 
@@ -550,7 +550,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         {
             return;
         }
-        var ctx = _preflight.ToContext(pf, tool, shortcut.AppName, p, BuildChoice(), ExtraComponents, _host);
+        var ctx = _preflight.ToContext(pf, tool, shortcut.AppName, p, BuildChoice(), _host);
         BeginSteps(
             "REPAIRING PREREQUISITES",
             SteamIntegrationService.StepNames[SteamIntegrationService.FirstRepairStep..],
@@ -1196,7 +1196,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         {
             return true;
         }
-        var ctx = _preflight.ToContext(pf, tool, AppName.Trim(), p, BuildChoice(), ExtraComponents, _host);
+        var ctx = _preflight.ToContext(pf, tool, AppName.Trim(), p, BuildChoice(), _host);
         return _integration.FindUpToDate(ctx) is null;
     }
 
@@ -1329,6 +1329,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             MangoHud = c.MangoHud;
             ProtonLog = c.ProtonLog;
             ExtraOptions = c.ExtraLaunchOptions ?? "";
+            ExtraComponents = c.ExtraComponents;
             SelectedUser = null;
             SelectedTool = null;
             ConfirmRestart = false;
@@ -1353,6 +1354,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             MangoHud = MangoHud,
             ProtonLog = ProtonLog,
             ExtraLaunchOptions = string.IsNullOrWhiteSpace(ExtraOptions) ? null : ExtraOptions.Trim(),
+            ExtraComponents = ExtraComponents,
         };
     }
 
@@ -1422,6 +1424,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
 
     partial void OnExtraComponentsChanged(bool value)
     {
+        OnChoiceChanged();
         UpdateComponents();
         if (IsManual && Preflight is { } pf && _settings.ActiveProfile is { } p && _lastInspection is { } inspection)
         {

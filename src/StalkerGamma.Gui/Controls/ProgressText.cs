@@ -85,7 +85,9 @@ public static class ProgressText
                     : $"{completed} / {total} {itemsLabel}"
             );
         }
-        if (bytesTotal > 0)
+        // The total only counts downloads whose size is known yet, so it can trail the bytes done;
+        // "142 MB of 142 MB" mid-run would read as finished.
+        if (bytesTotal > bytesDone)
         {
             parts.Add($"{Bytes(bytesDone)} of {Bytes(bytesTotal)}");
         }

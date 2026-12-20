@@ -121,6 +121,13 @@ public sealed record SteamProfileChoice
     public bool ProtonLog { get; init; }
 
     public string? ExtraLaunchOptions { get; init; }
+
+    /// <summary>Also install dx8vb and quartz into the prefix ("extra compatibility components").</summary>
+    /// <remarks>
+    /// A setter, not init: the JSON source generator sets every missing init-only property to its
+    /// default, which would turn this off for choices saved before it existed.
+    /// </remarks>
+    public bool ExtraComponents { get; set; } = true;
 }
 
 [JsonSerializable(typeof(GuiSettings))]

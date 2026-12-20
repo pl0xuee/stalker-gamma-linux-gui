@@ -232,7 +232,6 @@ public class SteamPreflightService(
         string appName,
         CliProfile p,
         SteamProfileChoice? choice = null,
-        bool extraComponents = true,
         LaunchHost? host = null
     )
     {
@@ -245,7 +244,7 @@ public class SteamPreflightService(
             SteamIntegrationService.BuildLaunchOptions(LaunchPaths(p), HostCommands.Home(), choice, host)
         )
         {
-            Components = ProtontricksService.Components(extraComponents),
+            Components = ProtontricksService.Components(choice.ExtraComponents),
             AccessPaths = LaunchPaths(p),
             Choice = choice,
         };
