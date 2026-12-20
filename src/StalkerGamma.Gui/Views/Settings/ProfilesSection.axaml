@@ -1,0 +1,336 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:m="using:StalkerGamma.Gui.Models"
+             xmlns:s="using:StalkerGamma.Gui.Services"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:st="using:StalkerGamma.Gui.Views.Settings"
+             x:Class="StalkerGamma.Gui.Views.Settings.ProfilesSection"
+             x:DataType="vm:SettingsViewModel">
+    <!-- Below 1000px the profile list gives its width to the form and becomes a picker above it. -->
+    <UserControl.Styles>
+        <Style Selector="DockPanel#ListPane">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="Grid#NarrowPicker">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="StackPanel#EditorPane">
+            <Setter Property="Margin" Value="24,0,0,0"/>
+        </Style>
+        <ContainerQuery Name="Shell" Query="max-width:999">
+            <Style Selector="DockPanel#ListPane">
+                <Setter Property="IsVisible" Value="False"/>
+            </Style>
+            <Style Selector="Grid#NarrowPicker">
+                <Setter Property="IsVisible" Value="True"/>
+            </Style>
+            <Style Selector="StackPanel#EditorPane">
+                <Setter Property="Margin" Value="0"/>
+            </Style>
+        </ContainerQuery>
+        <Style Selector="TextBlock.group">
+            <Setter Property="Margin" Value="0,4,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Profiles"/>
+                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                           Text="A profile holds the folders of one GAMMA install and where it downloads from. Install, Update and PLAY use the active one."/>
+            </StackPanel>
+
+            <!-- settings.json couldn't be read at startup -->
+            <StackPanel Spacing="8" IsVisible="{Binding IsReadOnly}">
+                <c:Callout Severity="Warning" Title="Settings are read-only"
+                           Message="{x:Static s:Strings.SettingsReadOnly}"/>
+                <Grid ColumnDefinitions="*,Auto">
+                    <Border Classes="inset">
+                        <SelectableTextBlock Text="{Binding ReadOnlyCommand}" VerticalAlignment="Center"/>
+                    </Border>
+                    <Button Grid.Column="1" Classes="ghost small" Margin="8,0,0,0"
+                            Command="{Binding CopyFixCommandCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Classes="small" Data="{StaticResource Icon.Copy}"/>
+                            <TextBlock Text="Copy"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+
+            <!-- No profiles yet -->
+            <c:EmptyState IsVisible="{Binding !HasProfiles}" Padding="24,16,24,24"
+                          Icon="{StaticResource Icon.Radiation}"
+                          Title="No profile yet"
+                          Message="A profile tells GAMMA where to install. Install creates one for you.">
+                <c:EmptyState.Action>
+                    <Button Classes="accent" Command="{Binding NewProfileCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Plus}"/>
+                            <TextBlock Text="Create profile"/>
+                        </StackPanel>
+                    </Button>
+                </c:EmptyState.Action>
+            </c:EmptyState>
+
+            <DockPanel IsVisible="{Binding HasProfiles}">
+                <!-- Master: the saved profiles -->
+                <DockPanel Name="ListPane" DockPanel.Dock="Left" Width="220">
+                    <Button DockPanel.Dock="Bottom" Classes="ghost small" Margin="0,8,0,0"
+                            HorizontalAlignment="Left" Command="{Binding NewProfileCommand}"
+                            IsEnabled="{Binding !IsWorking}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Classes="small" Data="{StaticResource Icon.Plus}"/>
+                            <TextBlock Text="New profile"/>
+                        </StackPanel>
+                    </Button>
+                    <ListBox Name="ProfileList" VerticalAlignment="Top"
+                             ItemsSource="{Binding Profiles}"
+                             SelectedItem="{Binding SelectedProfile}"
+                             IsEnabled="{Binding !IsWorking}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:CliProfile">
+                                <StackPanel Spacing="2" Margin="0,4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="strong" Text="{Binding ProfileName}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        <Border Grid.Column="1" Classes="pill success" Margin="8,0,0,0"
+                                                IsVisible="{Binding Active}">
+                                            <TextBlock Text="ACTIVE"/>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Classes="caption mono subtle"
+                                               Text="{Binding Gamma, Converter={x:Static st:SettingsConverters.TildePath}}"
+                                               TextTrimming="LeadingCharacterEllipsis"
+                                               ToolTip.Tip="{Binding Gamma}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
+                <!-- Detail: the form, bound to a copy of the selected profile -->
+                <StackPanel Name="EditorPane" Spacing="16">
+                    <Grid Name="NarrowPicker" ColumnDefinitions="*,Auto">
+                        <ComboBox HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding Profiles}"
+                                  SelectedItem="{Binding SelectedProfile}"
+                                  IsEnabled="{Binding !IsWorking}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="m:CliProfile">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding ProfileName}" VerticalAlignment="Center"/>
+                                        <Border Classes="pill success" IsVisible="{Binding Active}">
+                                            <TextBlock Text="ACTIVE"/>
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="1" Classes="ghost" Margin="8,0,0,0"
+                                Command="{Binding NewProfileCommand}" IsEnabled="{Binding !IsWorking}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Classes="small" Data="{StaticResource Icon.Plus}"/>
+                                <TextBlock Text="New profile"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <c:Callout Severity="Danger" Title="{Binding Problem.Title}" Message="{Binding Problem.Message}"
+                                   IsDismissible="True" DismissCommand="{Binding DismissProblemCommand}"/>
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Problem.HasCommand}">
+                            <Border Classes="inset">
+                                <SelectableTextBlock Text="{Binding Problem.Command}" VerticalAlignment="Center"/>
+                            </Border>
+                            <Button Grid.Column="1" Classes="ghost small" Margin="8,0,0,0"
+                                    Command="{Binding CopyFixCommandCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Classes="small" Data="{StaticResource Icon.Copy}"/>
+                                    <TextBlock Text="Copy"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="16" IsEnabled="{Binding !IsWorking}">
+                        <!-- Name and active state -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="small" Text="Profile name"/>
+                            <TextBox Text="{Binding Editor.ProfileName}" MaxWidth="360" HorizontalAlignment="Left"
+                                     MinWidth="240"/>
+                            <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding NameError}"
+                                       IsVisible="{Binding NameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0"
+                                        IsVisible="{Binding IsSelectedActive}">
+                                <PathIcon Classes="small success" Data="{StaticResource Icon.Check}"/>
+                                <TextBlock Classes="caption muted" VerticalAlignment="Center"
+                                           Text="Active. Install, Update and PLAY use this profile."/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <WrapPanel IsVisible="{Binding !IsSelectedActive}">
+                        <Button Command="{Binding MakeActiveCommand}" IsEnabled="{Binding CanMakeActive}"
+                                IsVisible="{Binding !IsActivating}" Margin="0,0,12,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Check}"/>
+                                <TextBlock Text="Make active"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Classes="caption muted" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   IsVisible="{Binding !IsActivating}"
+                                   Text="Install, Update and PLAY use the active profile."/>
+                        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsActivating}">
+                            <c:StatusIcon State="Running" VerticalAlignment="Center"/>
+                            <TextBlock Classes="small" VerticalAlignment="Center" Text="{Binding ActivatingText}"/>
+                            <Button Classes="ghost small" Content="Cancel" Command="{Binding MakeActiveCancelCommand}"/>
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <StackPanel Spacing="16" IsEnabled="{Binding !IsWorking}">
+                        <Border Classes="divider"/>
+
+                        <!-- Folders -->
+                        <TextBlock Classes="eyebrow group" Text="FOLDERS"/>
+                        <ItemsControl ItemsSource="{Binding Folders}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="14"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FolderField">
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <TextBlock Classes="small" Text="{Binding Label}" VerticalAlignment="Bottom"/>
+                                            <TextBlock Grid.Column="1" Classes="caption mono subtle" Margin="12,0,0,0"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding Caption}"/>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,Auto,Auto">
+                                            <TextBox Classes="mono" Text="{Binding Text}"/>
+                                            <Button Grid.Column="1" Classes="ghost" Margin="8,0,0,0"
+                                                    Command="{Binding BrowseCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <PathIcon Data="{StaticResource Icon.Folder}"/>
+                                                    <TextBlock Text="Browse"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0"
+                                                    Command="{Binding RevealCommand}"
+                                                    ToolTip.Tip="Open in the file manager">
+                                                <PathIcon Data="{StaticResource Icon.FolderOpen}"/>
+                                            </Button>
+                                        </Grid>
+                                        <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding Error}"
+                                                   IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Classes="divider"/>
+
+                        <!-- Mod Organizer -->
+                        <TextBlock Classes="eyebrow group" Text="MOD ORGANIZER"/>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="small" Text="MO2 profile"/>
+                            <TextBox Text="{Binding Editor.Mo2Profile}" MaxWidth="360" MinWidth="240"
+                                     HorizontalAlignment="Left"/>
+                            <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding Mo2ProfileError}"
+                                       IsVisible="{Binding Mo2ProfileError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                       Text="The Mod Organizer profile GAMMA's mods are set up in. Leave it as G.A.M.M.A unless you made your own."/>
+                        </StackPanel>
+
+                        <Border Classes="divider"/>
+
+                        <!-- Downloads -->
+                        <TextBlock Classes="eyebrow group" Text="DOWNLOADS"/>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="small" Text="Downloads at once"/>
+                            <NumericUpDown Value="{Binding Editor.DownloadThreads}" Width="140" HorizontalAlignment="Left"
+                                           Minimum="1"
+                                           Maximum="20"
+                                           Increment="1" FormatString="0" ParsingNumberStyle="Integer"/>
+                            <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                       Text="From 1 to 20. Raise it on a fast connection; lower it if downloads keep failing."/>
+                        </StackPanel>
+
+                        <Border Classes="divider"/>
+
+                        <!-- Sources -->
+                        <Expander Classes="flat" HorizontalAlignment="Stretch">
+                            <Expander.Header>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Classes="eyebrow" Text="SOURCES" VerticalAlignment="Center"/>
+                                    <Border Classes="pill amber" IsVisible="{Binding SourcesCustomized}">
+                                        <TextBlock Text="CUSTOM"/>
+                                    </Border>
+                                </StackPanel>
+                            </Expander.Header>
+                            <StackPanel Spacing="12" Margin="0,8,0,0">
+                                <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                           Text="Where GAMMA's files and mod list come from. Change these only to test a fork."/>
+                                <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="caption subtle" Text="Repository"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="caption subtle" Text="Branch" Margin="8,0,0,0"/>
+
+                                    <TextBlock Grid.Row="1" Classes="small" Text="GAMMA setup" Margin="0,8,0,4"/>
+                                    <TextBox Grid.Row="2" Grid.Column="0" Classes="mono" Text="{Binding Editor.GammaSetupRepoUrl}"/>
+                                    <TextBox Grid.Row="2" Grid.Column="1" Classes="mono" Margin="8,0,0,0"
+                                             Text="{Binding Editor.GammaSetupRepoBranch}"/>
+
+                                    <TextBlock Grid.Row="3" Classes="small" Text="Stalker GAMMA" Margin="0,8,0,4"/>
+                                    <TextBox Grid.Row="4" Grid.Column="0" Classes="mono" Text="{Binding Editor.StalkerGammaRepoUrl}"/>
+                                    <TextBox Grid.Row="4" Grid.Column="1" Classes="mono" Margin="8,0,0,0"
+                                             Text="{Binding Editor.StalkerGammaRepoBranch}"/>
+
+                                    <TextBlock Grid.Row="5" Classes="small" Text="GAMMA large files" Margin="0,8,0,4"/>
+                                    <TextBox Grid.Row="6" Grid.Column="0" Classes="mono" Text="{Binding Editor.GammaLargeFilesRepoUrl}"/>
+                                    <TextBox Grid.Row="6" Grid.Column="1" Classes="mono" Margin="8,0,0,0"
+                                             Text="{Binding Editor.GammaLargeFilesRepoBranch}"/>
+
+                                    <TextBlock Grid.Row="7" Classes="small" Text="Teivaz Anomaly Gunslinger" Margin="0,8,0,4"/>
+                                    <TextBox Grid.Row="8" Grid.Column="0" Classes="mono"
+                                             Text="{Binding Editor.TeivazAnomalyGunslingerRepoUrl}"/>
+                                    <TextBox Grid.Row="8" Grid.Column="1" Classes="mono" Margin="8,0,0,0"
+                                             Text="{Binding Editor.TeivazAnomalyGunslingerRepoBranch}"/>
+                                </Grid>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="small" Text="Mod list"/>
+                                    <TextBox Classes="mono" Text="{Binding Editor.ModListUrl}"/>
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="small" Text="Mod pack maker list"/>
+                                    <TextBox Classes="mono" Text="{Binding Editor.ModPackMakerUrl}"/>
+                                </StackPanel>
+                                <Button Classes="ghost small" HorizontalAlignment="Left"
+                                        Command="{Binding UseDefaultSourcesCommand}"
+                                        IsEnabled="{Binding SourcesCustomized}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Classes="small" Data="{StaticResource Icon.History}"/>
+                                        <TextBlock Text="Use default sources"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Expander>
+
+                        <Border Classes="divider"/>
+
+                        <Button Classes="danger" HorizontalAlignment="Left" Command="{Binding DeleteProfileCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource Icon.Trash}"/>
+                                <TextBlock Text="Delete profile…"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

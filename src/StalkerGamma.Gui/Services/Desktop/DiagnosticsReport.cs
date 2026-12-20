@@ -74,6 +74,31 @@ public static class DiagnosticsReport
         return text.ToString();
     }
 
+    /// <summary>
+    /// The strings to keep out of the report: each value as saved, and for a Cookie header
+    /// each cookie's value, since a log line may hold either form.
+    /// </summary>
+    public static IReadOnlyList<string> SecretsOf(params string?[] values)
+    {
+        var secrets = new List<string>();
+        foreach (var value in values)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+            var trimmed = value.Trim();
+            secrets.Add(trimmed);
+            foreach (var part in trimmed.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                var equals = part.IndexOf('=');
+                secrets.Add(equals < 0 ? part : part[(equals + 1)..]);
+            }
+        }
+        // Longest first, so a whole header is replaced before the values inside it.
+        return secrets.Distinct().OrderByDescending(s => s.Length).ToList();
+    }
+
     /// <summary>PRETTY_NAME from /etc/os-release, e.g. "SteamOS"; null when it has none.</summary>
     internal static string? ParseOsRelease(string osRelease)
     {
