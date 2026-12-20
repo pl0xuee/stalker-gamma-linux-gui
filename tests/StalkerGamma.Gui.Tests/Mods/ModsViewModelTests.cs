@@ -1,4 +1,6 @@
+using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
+using Stalker.Gamma.GammaInstallerServices;
 using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
 using StalkerGamma.Gui.Services.Mods;
@@ -15,6 +17,8 @@ public sealed class ModsViewModelTests : IDisposable
     private readonly SettingsService _settings;
     private readonly Mo2Guard _guard;
     private readonly ModsViewModel _vm;
+    private readonly NavigationService _navigation = new();
+    private readonly OperationRunner _runner;
     private readonly CliProfile _profile;
     private bool _mo2Running;
 
@@ -29,6 +33,7 @@ public sealed class ModsViewModelTests : IDisposable
         _profile = _settings.CreateDefaultProfile(_dir.Join("games"), makeActive: true);
         _guard = new Mo2Guard(() => _mo2Running);
         var writer = new ModListWriter(_guard);
+        _runner = new OperationRunner(_sp, _settings, log, new ReadyUtilities(), new GammaProgress());
         _vm = new ModsViewModel(
             _settings,
             gui,
@@ -37,9 +42,15 @@ public sealed class ModsViewModelTests : IDisposable
             writer,
             _guard,
             new Mo2ProfileService(_sp.GetRequiredService<IHttpClientFactory>(), log),
-            new NavigationService(),
-            _dialogs
+            _navigation,
+            _dialogs,
+            _runner
         );
+    }
+
+    private sealed class ReadyUtilities : IUtilitiesReady
+    {
+        public (bool IsReady, string Reason) Check() => (true, "");
     }
 
     public void Dispose()
@@ -192,5 +203,97 @@ public sealed class ModsViewModelTests : IDisposable
         Assert.True(_vm.ShowEmptyState);
         Assert.False(_vm.HasMods);
         Assert.False(_vm.RemoveSelectedCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Toggle_AfterTheFileChangedOnDisk_KeepsTheNewListAndReloads()
+    {
+        await LoadAsync();
+        // A GAMMA update rewrote the list after the page loaded: a new mod, a new order.
+        const string updated = "# header\n+New\n+Shaders\n-Radio\n+Sky\n";
+        await File.WriteAllTextAsync(ModList, updated, TestContext.Current.CancellationToken);
+
+        Row("Radio").Enabled = true;
+        await _vm.PendingSave;
+
+        Assert.Equal(updated.Replace("-Radio", "+Radio"), ReadList());
+        Assert.Equal(["Sky", "Radio", "Shaders", "New"], _vm.VisibleMods.Select(m => m.DisplayName));
+        Assert.Equal("Mod list reloaded", _vm.NoticeTitle);
+    }
+
+    [Fact]
+    public async Task Toggle_OfAModTheFileNoLongerLists_WritesNothing()
+    {
+        await LoadAsync();
+        const string updated = "+Sky\n+Shaders\n";
+        await File.WriteAllTextAsync(ModList, updated, TestContext.Current.CancellationToken);
+
+        Row("Radio").Enabled = true;
+        await _vm.PendingSave;
+
+        Assert.Equal(updated, ReadList());
+        Assert.Equal("Not saved", _vm.NoticeTitle);
+        Assert.DoesNotContain(_vm.Mods, m => m.Name == "Radio");
+    }
+
+    [Fact]
+    public async Task RemoveFromProfile_AfterTheFileChangedOnDisk_KeepsTheNewList()
+    {
+        await LoadAsync();
+        const string updated = "+New\n-Radio\n+Sky\n";
+        await File.WriteAllTextAsync(ModList, updated, TestContext.Current.CancellationToken);
+        _vm.SelectedMod = Row("Radio");
+
+        await _vm.RemoveSelectedCommand.ExecuteAsync(null);
+
+        Assert.Equal("+New\n+Sky\n", ReadList());
+        Assert.Equal(["Sky", "New"], _vm.VisibleMods.Select(m => m.DisplayName));
+    }
+
+    [Fact]
+    public async Task WhenARunEnds_TheOpenPageShowsTheListItWrote()
+    {
+        await _navigation.NavigateAsync(PageKey.Mods);
+        await LoadAsync();
+
+        await _runner.RunAsync(
+            "Update",
+            (_, _) => File.WriteAllTextAsync(ModList, "+New\n+Sky\n"),
+            OperationKind.Update,
+            usesEngine: false
+        );
+        await _vm.PendingReload;
+
+        Assert.Equal(["Sky", "New"], _vm.VisibleMods.Select(m => m.DisplayName));
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task DeleteFiles_OfALinkedModFolder_RemovesOnlyTheLink()
+    {
+        var target = _dir.Join("dev", "Radio");
+        Directory.CreateDirectory(target);
+        var file = Path.Join(target, "gamedata.txt");
+        await File.WriteAllTextAsync(file, "x", TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(file, UnixFileMode.UserRead);
+        File.SetUnixFileMode(target, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        await LoadAsync();
+        var link = Path.Join(_profile.Gamma, "mods", "Radio");
+        Directory.Delete(link);
+        Directory.CreateSymbolicLink(link, target);
+        _vm.SelectedMod = Row("Radio");
+
+        await _vm.DeleteSelectedFilesCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Remove mod link?"], _dialogs.Asked);
+        Assert.False(Path.Exists(link));
+        Assert.True(File.Exists(file));
+        Assert.Equal(UnixFileMode.UserRead, File.GetUnixFileMode(file));
+        Assert.Equal(
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+            File.GetUnixFileMode(target)
+        );
+        Assert.Equal(List.Replace("-Radio\n", ""), ReadList());
+        Assert.Equal("Mod link removed", _vm.NoticeTitle);
     }
 }

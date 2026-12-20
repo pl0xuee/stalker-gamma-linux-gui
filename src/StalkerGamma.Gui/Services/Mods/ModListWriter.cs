@@ -14,11 +14,6 @@ namespace StalkerGamma.Gui.Services.Mods;
 /// </summary>
 public sealed class ModListWriter(Mo2Guard guard)
 {
-    /// <summary>Replaces the file with <paramref name="records"/>.</summary>
-    /// <exception cref="Mo2RunningException">Mod Organizer is open.</exception>
-    public Task SaveAsync(string path, IReadOnlyList<ModListRecord> records) =>
-        EditAsync(path, static _ => true, records);
-
     /// <summary>
     /// Reads the file, lets <paramref name="edit"/> change the records, and writes them back when
     /// it returns true, all while holding the file's lock so no other write lands in between.
@@ -26,14 +21,7 @@ public sealed class ModListWriter(Mo2Guard guard)
     /// <returns>Whether the file was written.</returns>
     /// <exception cref="Mo2RunningException">Mod Organizer is open.</exception>
     /// <exception cref="FileNotFoundException">There is no modlist.txt at <paramref name="path"/>.</exception>
-    public Task<bool> EditAsync(string path, Func<List<ModListRecord>, bool> edit) =>
-        EditAsync(path, edit, null);
-
-    private async Task<bool> EditAsync(
-        string path,
-        Func<List<ModListRecord>, bool> edit,
-        IReadOnlyList<ModListRecord>? replacement
-    )
+    public async Task<bool> EditAsync(string path, Func<List<ModListRecord>, bool> edit)
     {
         guard.ThrowIfRunning();
         var gate = _gates.GetOrAdd(Path.GetFullPath(path), _ => new SemaphoreSlim(1, 1));
@@ -42,9 +30,7 @@ public sealed class ModListWriter(Mo2Guard guard)
         {
             // Mod Organizer may have opened while this write waited for the one before it.
             guard.ThrowIfRunning();
-            var records = replacement is null
-                ? await ModListUtility.GetModListAsync(path)
-                : [.. replacement];
+            var records = await ModListUtility.GetModListAsync(path);
             if (!edit(records))
             {
                 return false;

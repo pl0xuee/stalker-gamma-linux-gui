@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Stalker.Gamma.GammaInstallerServices;
 using Stalker.Gamma.Models;
 using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
@@ -31,7 +32,8 @@ public sealed class Mo2ProfilesViewModelTests : IDisposable
             _guard,
             new NavigationService(),
             log,
-            _dialogs
+            _dialogs,
+            new OperationRunner(_sp, _settings, log, new ReadyUtilities(), new GammaProgress())
         );
         foreach (var name in new[] { "G.A.M.M.A", "Ironman", "Spare" })
         {
@@ -39,6 +41,11 @@ public sealed class Mo2ProfilesViewModelTests : IDisposable
         }
         Write("ModOrganizer.ini", "[General]\r\nselected_profile=@ByteArray(Ironman)\r\n");
         _vm.Refresh();
+    }
+
+    private sealed class ReadyUtilities : IUtilitiesReady
+    {
+        public (bool IsReady, string Reason) Check() => (true, "");
     }
 
     public void Dispose()
@@ -91,6 +98,23 @@ public sealed class Mo2ProfilesViewModelTests : IDisposable
 
         Assert.False(Directory.Exists(ProfileDir("Spare")));
         Assert.Equal(["G.A.M.M.A", "Ironman"], _vm.Profiles.Select(r => r.Name));
+        Assert.Equal("Deleted Spare", _vm.NoticeTitle);
+    }
+
+    [Fact]
+    public async Task Delete_OfALinkedProfile_RemovesOnlyTheLink()
+    {
+        var target = _dir.Join("elsewhere", "Spare");
+        Directory.CreateDirectory(_dir.Join("elsewhere"));
+        Directory.Move(ProfileDir("Spare"), target);
+        Directory.CreateSymbolicLink(ProfileDir("Spare"), target);
+        _vm.Refresh();
+        Select("Spare");
+
+        await _vm.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.False(Path.Exists(ProfileDir("Spare")));
+        Assert.True(File.Exists(Path.Join(target, "modlist.txt")));
         Assert.Equal("Deleted Spare", _vm.NoticeTitle);
     }
 

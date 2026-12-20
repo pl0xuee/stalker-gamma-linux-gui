@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Stalker.Gamma.Utilities;
 using StalkerGamma.Gui.Controls;
 using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
@@ -104,7 +103,8 @@ public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
         Mo2Guard guard,
         NavigationService navigation,
         LogService log,
-        IDialogService dialogs
+        IDialogService dialogs,
+        OperationRunner runner
     )
     {
         _settings = settings;
@@ -115,6 +115,8 @@ public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
         _dialogs = dialogs;
         IsMo2Running = guard.IsMo2Running;
         guard.Changed += OnMo2Changed;
+        // Raised on the UI thread, which starts every run the player sees.
+        runner.Completed += (_, _) => OnRunCompleted();
     }
 
     public Task OnNavigatedToAsync(string? section)
@@ -348,13 +350,17 @@ public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
                 return;
             }
             var dir = new GammaLayout(p.Gamma).ProfileDir(row.Name);
-            await Task.Run(() =>
-            {
-                DirUtils.NormalizePermissions(dir);
-                Directory.Delete(dir, true);
-            });
+            // A profile folder linked in from elsewhere: only the link goes.
+            var linkTarget = FolderRemoval.LinkTarget(dir);
+            await Task.Run(() => FolderRemoval.Delete(dir));
             _log.Append($"Deleted MO2 profile '{row.Name}'");
-            ShowNotice(CalloutSeverity.Success, $"Deleted {row.Name}", "Its mods are still installed.");
+            ShowNotice(
+                CalloutSeverity.Success,
+                $"Deleted {row.Name}",
+                linkTarget is null
+                    ? "Its mods are still installed."
+                    : $"It was a link, so only the link is gone. Its files are still in {ModFolders.DisplayPath(linkTarget)}."
+            );
         }
         catch (Mo2RunningException)
         {
@@ -403,6 +409,15 @@ public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
         IsMo2Running = _guard.IsMo2Running;
         // Mod Organizer writes ModOrganizer.ini and the profiles when it closes.
         if (wasRunning && !IsMo2Running)
+        {
+            Refresh();
+        }
+    }
+
+    // An install creates the GAMMA profile and an update rewrites its mod list.
+    private void OnRunCompleted()
+    {
+        if (_navigation.Current == PageKey.Mo2Profiles)
         {
             Refresh();
         }

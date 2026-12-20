@@ -14,9 +14,7 @@ public sealed class ModListWriterTests : IDisposable
     {
         var path = _dir.WriteFile("modlist.txt", "+A\n");
         var writer = new ModListWriter(new Mo2Guard(() => true));
-        var records = new List<ModListRecord> { new() { Status = ModStatus.Disabled, Name = "A" } };
 
-        await Assert.ThrowsAsync<Mo2RunningException>(() => writer.SaveAsync(path, records));
         await Assert.ThrowsAsync<Mo2RunningException>(() => writer.EditAsync(path, _ => true));
 
         Assert.Equal("+A\n", await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));

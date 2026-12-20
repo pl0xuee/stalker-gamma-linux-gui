@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Stalker.Gamma.Utilities;
 using StalkerGamma.Gui.Controls;
 using StalkerGamma.Gui.Services;
 using StalkerGamma.Gui.Services.Mods;
@@ -192,7 +191,8 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         Mo2Guard guard,
         Mo2ProfileService mo2Profiles,
         NavigationService navigation,
-        IDialogService dialogs
+        IDialogService dialogs,
+        OperationRunner runner
     )
     {
         _settings = settings;
@@ -208,6 +208,8 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         IsMo2Running = guard.IsMo2Running;
         IsUltrawideExpanded = gui.Current.UltrawideCardExpanded ?? false;
         guard.Changed += OnMo2Changed;
+        // Raised on the UI thread, which starts every run the player sees.
+        runner.Completed += (_, _) => OnRunCompleted();
         settings.ActiveProfileChanged += () => _keepSelection = false;
         Profiles.CollectionChanged += (_, _) =>
         {
@@ -220,6 +222,9 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
 
     /// <summary>The save in flight, if any; tests wait on it.</summary>
     internal Task PendingSave => _saving ?? Task.CompletedTask;
+
+    /// <summary>The reload after a run, if any; tests wait on it.</summary>
+    internal Task PendingReload => _reloading ?? Task.CompletedTask;
 
     /// <summary>
     /// Fills in what the remembered setting leaves open: whether the ultrawide card starts open
@@ -351,6 +356,7 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         IsLoading = true;
         LoadError = null;
         _loadedPath = null;
+        _onDisk = [];
         SelectedMod = null;
         Mods.Clear();
         VisibleMods.Clear();
@@ -385,6 +391,7 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
             }
             _suppressSaves = false;
             _loadedPath = path;
+            _onDisk = Lines(records);
             AssignGroups();
         }
         catch (Exception e)
@@ -554,12 +561,13 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         {
             return;
         }
+        _pendingToggles[row.Name] = row.Enabled;
         UpdateCounts();
         RequestSave();
     }
 
     /// <summary>
-    /// Saves the current list. Toggles that arrive while a save runs are written by one more
+    /// Saves the checkboxes changed since the last save. Toggles that arrive while a save runs are written by one more
     /// save afterwards, so the file always ends with the latest state.
     /// </summary>
     private void RequestSave()
@@ -573,55 +581,147 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
 
     private async Task SaveLoopAsync()
     {
+        var reload = false;
         while (_saveRequested)
         {
             _saveRequested = false;
-            await SaveOnceAsync();
+            reload |= await SaveOnceAsync();
+        }
+        if (reload)
+        {
+            // LoadModsAsync waits for the save in flight, which is this one.
+            _saving = null;
+            await LoadModsAsync();
         }
     }
 
-    private async Task SaveOnceAsync()
+    /// <summary>
+    /// Applies the pending checkbox changes to the file as it is now, by mod name, so a list that
+    /// changed on disk since the page loaded (a GAMMA update, the CLI) keeps its new entries and
+    /// order. Returns true when the grid no longer matches the file and has to be reloaded.
+    /// </summary>
+    private async Task<bool> SaveOnceAsync()
     {
         var path = _loadedPath;
-        if (path is null)
+        var changes = new Dictionary<string, bool>(_pendingToggles, StringComparer.Ordinal);
+        _pendingToggles.Clear();
+        if (path is null || changes.Count == 0)
         {
-            return;
+            return false;
         }
-        var records = Snapshot();
         try
         {
-            await _writer.SaveAsync(path, records);
+            var edit = await EditFileAsync(
+                path,
+                changes.Keys,
+                records =>
+                {
+                    var changed = false;
+                    foreach (var record in records)
+                    {
+                        if (record.Status != ModStatus.Passthrough && changes.TryGetValue(record.Name, out var on))
+                        {
+                            var status = on ? ModStatus.Enabled : ModStatus.Disabled;
+                            changed |= record.Status != status;
+                            record.Status = status;
+                        }
+                    }
+                    return changed;
+                }
+            );
+            if (edit.Missing.Count > 0)
+            {
+                ShowNotice(
+                    CalloutSeverity.Warning,
+                    "Not saved",
+                    $"{Join(edit.Missing)} {(edit.Missing.Count == 1 ? "isn't" : "aren't")} in this profile's mod list any more. The list below is the file as it is now."
+                );
+                return true;
+            }
+            if (edit.ChangedOnDisk)
+            {
+                ShowNotice(
+                    CalloutSeverity.Info,
+                    "Mod list reloaded",
+                    "Something else changed modlist.txt since this page opened, such as a GAMMA update. Your change is saved, and the list below is the file as it is now."
+                );
+                return true;
+            }
+            return false;
         }
         catch (Mo2RunningException)
         {
-            _saveRequested = false;
+            DropPendingSaves();
             ShowNotice(CalloutSeverity.Warning, "Not saved", Mo2Guard.RunningMessage);
-            await ReloadAfterFailedSaveAsync();
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _saveRequested = false;
+            DropPendingSaves();
             _log.Append($"Couldn't save {path}: {e.Message}");
             ShowNotice(
                 CalloutSeverity.Danger,
                 "Couldn't save the mod list",
                 $"{e.Message} The list below is back to what's on disk."
             );
-            await ReloadAfterFailedSaveAsync();
+            return true;
         }
     }
 
-    // Puts the checkboxes back to what the file says, so the grid never shows unsaved state.
-    private async Task ReloadAfterFailedSaveAsync()
+    // After a failed save the grid goes back to the file, so the checkboxes never show unsaved state.
+    private void DropPendingSaves()
     {
-        _saving = null;
-        await LoadModsAsync();
+        _saveRequested = false;
+        _pendingToggles.Clear();
     }
 
-    private List<ModListRecord> Snapshot() =>
-        Mods.Select(m => m.Raw is not null
-                ? new ModListRecord { Name = m.Name, Status = ModStatus.Passthrough, Raw = m.Raw }
-                : new ModListRecord { Name = m.Name, Status = m.Enabled ? ModStatus.Enabled : ModStatus.Disabled })
+    /// <summary>What an edit found in the file besides the change itself.</summary>
+    /// <param name="ChangedOnDisk">The file no longer matched what this page last read or wrote.</param>
+    /// <param name="Missing">Names the edit was for that the file doesn't list.</param>
+    private sealed record FileEdit(bool ChangedOnDisk, IReadOnlyList<string> Missing);
+
+    /// <summary>
+    /// Runs <paramref name="edit"/> on the file as it is now, under the writer's lock, and
+    /// remembers the result as what's on disk.
+    /// </summary>
+    private async Task<FileEdit> EditFileAsync(
+        string path,
+        IEnumerable<string> names,
+        Func<List<ModListRecord>, bool> edit
+    )
+    {
+        var expected = _onDisk;
+        var changedOnDisk = false;
+        List<string> missing = [];
+        List<string> after = [];
+        await _writer.EditAsync(
+            path,
+            records =>
+            {
+                changedOnDisk = !Lines(records).SequenceEqual(expected);
+                var listed = records
+                    .Where(r => r.Status != ModStatus.Passthrough)
+                    .Select(r => r.Name)
+                    .ToHashSet(StringComparer.Ordinal);
+                missing = names.Where(n => !listed.Contains(n)).ToList();
+                var changed = edit(records);
+                after = Lines(records);
+                return changed;
+            }
+        );
+        _onDisk = after;
+        return new FileEdit(changedOnDisk, missing);
+    }
+
+    // The file's lines as the writer writes them, to tell whether something else changed it.
+    private static List<string> Lines(IEnumerable<ModListRecord> records) =>
+        records
+            .Select(r => r.Status switch
+            {
+                ModStatus.Passthrough => r.Raw ?? r.Name,
+                ModStatus.Enabled => $"+{r.Name}",
+                _ => $"-{r.Name}",
+            })
             .ToList();
 
     /// <summary>
@@ -641,6 +741,7 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         foreach (var row in rows)
         {
             row.Enabled = target;
+            _pendingToggles[row.Name] = target;
         }
         _suppressSaves = false;
         UpdateCounts();
@@ -696,15 +797,24 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
             mod.Name,
             profile.Name
         );
-        var message =
-            $"This deletes the {mod.DisplayName} folder from {ModFolders.DisplayPath(new GammaLayout(p.Gamma).ModsDir)} and removes it from the {profile.Name} profile. It can't be undone.";
-        if (others.Count > 0)
-        {
-            message +=
-                $"\n\n{Join(others)} {(others.Count == 1 ? "still lists" : "still list")} it, and Mod Organizer will show it there as missing.";
-        }
-        message += "\n\nGAMMA updates will reinstall it. Disable it instead to keep it off.";
-        if (!await _dialogs.ConfirmAsync("Delete mod files?", message, "Delete files", danger: true))
+        var othersNote = others.Count == 0
+            ? ""
+            : $"\n\n{Join(others)} {(others.Count == 1 ? "still lists" : "still list")} it, and Mod Organizer will show it there as missing.";
+        // A symlinked working copy: only the link goes, the files it points to stay.
+        var linkTarget = FolderRemoval.LinkTarget(dir);
+        var confirmed = linkTarget is not null
+            ? await _dialogs.ConfirmAsync(
+                "Remove mod link?",
+                $"{mod.DisplayName} is a link to a folder outside GAMMA. This removes the link and takes it off the {profile.Name} profile. The files stay where they are:\n\n{ModFolders.DisplayPath(linkTarget)}{othersNote}",
+                "Remove link"
+            )
+            : await _dialogs.ConfirmAsync(
+                "Delete mod files?",
+                $"This deletes the {mod.DisplayName} folder and takes it off the {profile.Name} profile. It can't be undone.\n\n{ModFolders.DisplayPath(dir)}{othersNote}\n\nGAMMA updates will reinstall it. Disable it instead to keep it off.",
+                "Delete files",
+                danger: true
+            );
+        if (!confirmed)
         {
             return;
         }
@@ -713,16 +823,15 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
             ShowNotice(CalloutSeverity.Warning, "Not deleted", Mo2Guard.RunningMessage);
             return;
         }
+        var removedLink = false;
         try
         {
             if (Directory.Exists(dir))
             {
-                await Task.Run(() =>
-                {
-                    DirUtils.NormalizePermissions(dir);
-                    Directory.Delete(dir, true);
-                });
-                _log.Append($"Deleted mod folder {dir}");
+                // Checked again: the folder may have been swapped for a link while the dialog was open.
+                removedLink = FolderRemoval.LinkTarget(dir) is not null;
+                await Task.Run(() => FolderRemoval.Delete(dir));
+                _log.Append(removedLink ? $"Removed mod link {dir}" : $"Deleted mod folder {dir}");
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -738,7 +847,14 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         }
         if (await RemoveRowAsync(mod))
         {
-            ShowNotice(CalloutSeverity.Success, "Mod files deleted", mod.DisplayName);
+            if (removedLink)
+            {
+                ShowNotice(CalloutSeverity.Success, "Mod link removed", $"{mod.DisplayName}. Its files are still in {ModFolders.DisplayPath(linkTarget ?? dir)}.");
+            }
+            else
+            {
+                ShowNotice(CalloutSeverity.Success, "Mod files deleted", mod.DisplayName);
+            }
         }
     }
 
@@ -750,24 +866,26 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         && ModFolders.ResolveModDir(p.Gamma, SelectedMod!.Name) is { } dir
         && Directory.Exists(dir);
 
-    /// <summary>Drops the row and writes the list; puts the row back if the write fails.</summary>
+    /// <summary>Takes the mod's line out of the file; the grid follows when that worked.</summary>
     private async Task<bool> RemoveRowAsync(ModRow mod)
     {
-        var index = Mods.IndexOf(mod);
-        if (index < 0 || _loadedPath is null)
+        await PendingSave;
+        var path = _loadedPath;
+        if (path is null || !Mods.Contains(mod))
         {
             return false;
         }
-        await PendingSave;
-        Mods.RemoveAt(index);
-        var records = Snapshot();
+        FileEdit edit;
         try
         {
-            await _writer.SaveAsync(_loadedPath, records);
+            edit = await EditFileAsync(
+                path,
+                [mod.Name],
+                records => records.RemoveAll(r => r.Status != ModStatus.Passthrough && r.Name == mod.Name) > 0
+            );
         }
         catch (Exception e) when (e is Mo2RunningException or IOException or UnauthorizedAccessException)
         {
-            Mods.Insert(index, mod);
             _log.Append($"Couldn't save the mod list: {e.Message}");
             ShowNotice(
                 e is Mo2RunningException ? CalloutSeverity.Warning : CalloutSeverity.Danger,
@@ -776,6 +894,12 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
             );
             return false;
         }
+        if (edit.ChangedOnDisk)
+        {
+            await LoadModsAsync();
+            return true;
+        }
+        Mods.Remove(mod);
         VisibleMods.Remove(mod);
         if (SelectedMod == mod)
         {
@@ -851,6 +975,15 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
         }
     }
 
+    // An install or update rewrites modlist.txt; show the new list rather than the one from before.
+    private void OnRunCompleted()
+    {
+        if (_navigation.Current == PageKey.Mods)
+        {
+            _reloading = RefreshAsync();
+        }
+    }
+
     partial void OnIsMo2RunningChanged(bool value) => NotifyCommands();
 
     partial void OnHasModsChanged(bool value) => NotifyCommands();
@@ -882,7 +1015,14 @@ public partial class ModsViewModel : ViewModelBase, IPageViewModel
     private readonly NavigationService _navigation;
     private readonly Action<ModRow> _toggled;
     private string? _loadedPath;
+
+    /// <summary>modlist.txt's lines as this page last read or wrote them.</summary>
+    private List<string> _onDisk = [];
+
+    /// <summary>Checkbox changes not yet written, by mod name.</summary>
+    private readonly Dictionary<string, bool> _pendingToggles = new(StringComparer.Ordinal);
     private Task? _saving;
+    private Task? _reloading;
     private bool _saveRequested;
     private bool _suppressSaves;
     private bool _fillingProfiles;

@@ -60,11 +60,18 @@ public sealed class ModListFormatTests : IDisposable
     {
         var path = _dir.WriteFile("modlist.txt", "-G.A.M.M.A. FDDA Rework \n+Other\n");
 
-        var mods = await ModListUtility.GetModListAsync(path);
-        mods[0].Status = ModStatus.Enabled;
-        await _writer.SaveAsync(path, mods);
+        var name = "";
+        await _writer.EditAsync(
+            path,
+            mods =>
+            {
+                mods[0].Status = ModStatus.Enabled;
+                name = mods[0].Name;
+                return true;
+            }
+        );
 
-        Assert.Equal("G.A.M.M.A. FDDA Rework ", mods[0].Name);
+        Assert.Equal("G.A.M.M.A. FDDA Rework ", name);
         Assert.Equal("+G.A.M.M.A. FDDA Rework \n+Other\n", await File.ReadAllTextAsync(path, Ct));
     }
 
