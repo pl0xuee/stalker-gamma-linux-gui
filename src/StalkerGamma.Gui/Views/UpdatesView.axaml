@@ -1,62 +1,344 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:u="using:StalkerGamma.Gui.Services.Updates"
              xmlns:c="using:StalkerGamma.Gui.Controls"
              x:Class="StalkerGamma.Gui.Views.UpdatesView"
              x:DataType="vm:UpdatesViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
-        <StackPanel Grid.Row="0" Spacing="2">
-            <TextBlock Classes="eyebrow" Text="MAINTENANCE"/>
-            <TextBlock Classes="display" Text="Updates"/>
-            <TextBlock Classes="small muted" Text="{Binding SummaryText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-        </StackPanel>
+    <UserControl.Styles>
+        <!-- "GAMMA is up to date" is good news: its icon takes the success colour -->
+        <Style Selector="c|EmptyState.success /template/ PathIcon">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+        </Style>
+        <Style Selector="CheckBox.option">
+            <Setter Property="Margin" Value="0,0,16,4" />
+        </Style>
+        <Style Selector="WrapPanel.actions > Button">
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+    </UserControl.Styles>
 
-        <WrapPanel Grid.Row="1" Margin="0,12">
-            <Button Classes="accent" Command="{Binding CheckCommand}"
-                    IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="{StaticResource Icon.Refresh}"/>
-                    <TextBlock Text="Check for updates"/>
-                </StackPanel>
-            </Button>
-            <Button Command="{Binding ApplyCommand}"
-                    IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,16,6">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="{StaticResource Icon.Download}"/>
-                    <TextBlock Text="Apply updates"/>
-                </StackPanel>
-            </Button>
-            <CheckBox Content="Minimal" IsChecked="{Binding Minimal}" Margin="0,0,16,6"/>
-            <CheckBox Content="Preserve user.ltx" IsChecked="{Binding PreserveUserSettings}" Margin="0,0,16,6"/>
-            <CheckBox Content="Preserve MCM" IsChecked="{Binding PreserveMcmSettings}" Margin="0,0,16,6"/>
-        </WrapPanel>
+    <!-- The page fills the window; when the window (or the log pane) leaves too little height
+         for the list, the whole page scrolls instead of squeezing the list away. -->
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="Auto,Auto,Auto,*" MinHeight="520"
+              Height="{Binding #Scroller.Bounds.Height}">
+            <c:PageHeader Eyebrow="MAINTENANCE" Title="Updates"
+                          Description="See what changed in GAMMA and apply it without reinstalling.">
+                <c:PageHeader.Meta>
+                    <WrapPanel IsVisible="{Binding ShowCounts}">
+                        <Border Classes="chip amber" Margin="0,0,8,0" IsVisible="{Binding HasUpdated}">
+                            <TextBlock Text="{Binding UpdatedText}" />
+                        </Border>
+                        <Border Classes="chip success" Margin="0,0,8,0" IsVisible="{Binding HasNew}">
+                            <TextBlock Text="{Binding NewText}" />
+                        </Border>
+                        <Border Classes="chip danger" Margin="0,0,8,0" IsVisible="{Binding HasRemoved}">
+                            <TextBlock Text="{Binding RemovedText}" />
+                        </Border>
+                        <TextBlock Classes="caption muted" VerticalAlignment="Center" Text="{Binding CheckedText}" />
+                    </WrapPanel>
+                </c:PageHeader.Meta>
+            </c:PageHeader>
 
-        <c:Callout Grid.Row="2" Severity="Warning" Margin="0,0,0,12"
-                   IsVisible="{Binding HasResume}"
-                   Title="Unfinished update found" Message="{Binding ResumeText}">
-            <c:Callout.Actions>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Discard" Classes="danger" Command="{Binding DiscardResumeCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}"/>
-                    <Button Content="Resume" Classes="accent" Command="{Binding ResumeUpdateCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}"/>
-                </StackPanel>
-            </c:Callout.Actions>
-        </c:Callout>
+            <!-- Banners: anything that changes what the buttons below can do -->
+            <StackPanel Grid.Row="1">
+                <c:Callout Severity="Info" Margin="{StaticResource Gap.Section}"
+                           IsVisible="{Binding IsBusyElsewhere}"
+                           Title="{Binding BusyElsewhereTitle}"
+                           Message="You can check for updates and apply them when it's finished." />
 
-        <Grid Grid.Row="3">
-            <DataGrid ItemsSource="{Binding Updates}" IsReadOnly="True"
-                      AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="100"/>
-                    <DataGridTextColumn Header="ADDON" Binding="{Binding AddonName}" Width="*" MinWidth="160"/>
-                    <DataGridTextColumn Header="INSTALLED" Binding="{Binding OldVersion}" Width="170"/>
-                    <DataGridTextColumn Header="AVAILABLE" Binding="{Binding NewVersion}" Width="170"/>
-                </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsHitTestVisible="False" TextAlignment="Center" IsVisible="{Binding !Updates.Count}"
-                       Text="Outdated, new and removed mods are listed here after a check."/>
+                <c:Callout Severity="Warning" Margin="{StaticResource Gap.Section}"
+                           IsVisible="{Binding HasInstallResume}"
+                           Title="Finish the install first"
+                           Message="An install stopped part way. Resume it on the Install page before updating, so the update has a complete GAMMA to work on.">
+                    <c:Callout.Actions>
+                        <Button Classes="accent" Content="Go to Install" Command="{Binding OpenInstallCommand}" />
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <c:Callout Severity="Warning" Margin="{StaticResource Gap.Section}"
+                           IsVisible="{Binding ShowResumeBanner}"
+                           Title="An update didn't finish"
+                           Message="Resume picks up where it stopped and skips mods that are already done. Discard to start the next update from scratch.">
+                    <c:Callout.Actions>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                            <Button Classes="danger" Content="Discard" Command="{Binding DiscardResumeCommand}" />
+                            <Button Classes="accent" Command="{Binding ResumeUpdateCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                    <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                    <TextBlock Text="Resume update" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <c:Callout Margin="{StaticResource Gap.Section}"
+                           IsVisible="{Binding HasOutcome}"
+                           Severity="{Binding OutcomeSeverity}"
+                           Title="{Binding OutcomeTitle}"
+                           Message="{Binding OutcomeMessage}"
+                           IsDismissible="True"
+                           DismissCommand="{Binding DismissOutcomeCommand}">
+                    <c:Callout.Actions>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                            <Button Classes="ghost" IsVisible="{Binding OutcomeHasDetails}"
+                                    Command="{Binding CopyDetailsCommand}"
+                                    ToolTip.Tip="Copy the full error, to paste into a bug report or the GAMMA Discord.">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                    <PathIcon Data="{StaticResource Icon.Copy}" />
+                                    <TextBlock Text="Copy details" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="accent" IsVisible="{Binding OutcomeCanResume}"
+                                    Command="{Binding ResumeUpdateCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                    <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                    <TextBlock Text="Resume" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <c:Callout Severity="Warning" Margin="{StaticResource Gap.Section}"
+                           IsVisible="{Binding ShowGameRunning}"
+                           Title="The game is running"
+                           Message="Close S.T.A.L.K.E.R. Anomaly and Mod Organizer to apply updates. They keep the files an update replaces open." />
+            </StackPanel>
+
+            <!-- Check, apply and how to apply -->
+            <StackPanel Grid.Row="2" Margin="{StaticResource Gap.Section}" IsVisible="{Binding ShowActions}">
+                <WrapPanel Classes="actions">
+                    <Button Command="{Binding CheckCommand}" Classes.accent="{Binding IsCheckAccent}"
+                            ToolTip.Tip="Compare your install with the latest GAMMA. Nothing is downloaded or changed."
+                            ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                            <PathIcon Data="{StaticResource Icon.Refresh}" />
+                            <TextBlock Text="Check for updates" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ApplyCommand}" Classes.accent="{Binding IsApplyAccent}"
+                            ToolTip.Tip="{Binding ApplyTip}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                            <PathIcon Data="{StaticResource Icon.Download}" />
+                            <TextBlock Text="{Binding ApplyText}" />
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+                <WrapPanel>
+                    <CheckBox Classes="option" Content="Preserve user.ltx (graphics, keybinds)"
+                              IsChecked="{Binding PreserveUserLtx}"
+                              ToolTip.Tip="Keep your graphics settings and key bindings. Untick to take GAMMA's defaults." />
+                    <CheckBox Classes="option" Content="Preserve MCM settings"
+                              IsChecked="{Binding PreserveMcm}"
+                              ToolTip.Tip="Keep what you set in the in-game Mod Configuration Menu." />
+                    <CheckBox Classes="option" Content="GAMMA repo mirror (experimental, faster)"
+                              IsChecked="{Binding UseGitRepoMirror}"
+                              ToolTip.Tip="Download the GAMMA repositories from a faster mirror, falling back to GitHub if it fails." />
+                    <CheckBox Classes="option" Content="Keep going if my connection drops"
+                              IsChecked="{Binding AutoRetry}"
+                              ToolTip.Tip="If the internet drops, wait and pick up where it left off instead of stopping. Tries up to 3 times." />
+                    <CheckBox Classes="option" Content="Back up saves first"
+                              IsChecked="{Binding BackupFirst}"
+                              ToolTip.Tip="Copy your saves before anything changes, so you can go back if a save breaks." />
+                </WrapPanel>
+            </StackPanel>
+
+            <Panel Grid.Row="3">
+                <!-- No GAMMA to update -->
+                <c:EmptyState IsVisible="{Binding IsNotInstalled}" Icon="{StaticResource Icon.Download}"
+                              Title="GAMMA isn't installed yet"
+                              Message="Updates bring an installed GAMMA up to date. Install it first.">
+                    <c:EmptyState.Action>
+                        <Button Classes="accent" Command="{Binding OpenInstallCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                <PathIcon Data="{StaticResource Icon.Download}" />
+                                <TextBlock Text="Install GAMMA" />
+                            </StackPanel>
+                        </Button>
+                    </c:EmptyState.Action>
+                </c:EmptyState>
+
+                <c:EmptyState IsVisible="{Binding IsNeverChecked}" Icon="{StaticResource Icon.Refresh}"
+                              Title="Check for updates to see what changed"
+                              Message="Mods that were updated, added or removed since you installed are listed here, with what's new in GAMMA itself." />
+
+                <c:EmptyState IsVisible="{Binding IsCheckCancelled}" Icon="{StaticResource Icon.Refresh}"
+                              Title="The check was cancelled"
+                              Message="Check again to see what changed." />
+
+                <c:EmptyState IsVisible="{Binding IsFoundEarlier}" Icon="{StaticResource Icon.History}"
+                              Title="{Binding FoundEarlierTitle}"
+                              Message="Check again to see the list and apply them." />
+
+                <c:EmptyState Classes="success" IsVisible="{Binding IsUpToDate}" Icon="{StaticResource Icon.Check}"
+                              Title="GAMMA is up to date"
+                              Message="{Binding CheckedText}" />
+
+                <!-- Checking -->
+                <StackPanel IsVisible="{Binding IsChecking}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Spacing="{StaticResource Space.8}" MaxWidth="420">
+                    <c:StatusIcon State="Running" HorizontalAlignment="Center" Margin="0,0,0,8"
+                                  Width="{StaticResource IconSize.Hero}" Height="{StaticResource IconSize.Hero}" />
+                    <TextBlock Classes="title" TextAlignment="Center" Text="Checking for updates" />
+                    <TextBlock Classes="caption muted" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="Comparing your mod list and the GAMMA repositories with the latest release." />
+                    <Button Classes="ghost" HorizontalAlignment="Center" Margin="0,8,0,0"
+                            Content="Cancel" Command="{Binding CancelCommand}" />
+                </StackPanel>
+
+                <!-- Check failed -->
+                <c:Callout IsVisible="{Binding IsCheckFailed}" VerticalAlignment="Top" Severity="Danger"
+                           Title="{Binding CheckFailureTitle}" Message="{Binding CheckFailureMessage}">
+                    <c:Callout.Actions>
+                        <Button Classes="accent" Command="{Binding CheckCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                <TextBlock Text="Try again" />
+                            </StackPanel>
+                        </Button>
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <!-- Applying: the same progress the Install page shows -->
+                <Grid IsVisible="{Binding IsApplying}" RowDefinitions="Auto,*">
+                    <c:HeroCard Margin="{StaticResource Gap.Section}">
+                        <c:ProgressPanel Eyebrow="UPDATING"
+                                         Stage="{Binding Progress.Stage}"
+                                         Fraction="{Binding Progress.OverallFraction}"
+                                         Completed="{Binding Progress.Completed}"
+                                         Total="{Binding Progress.Total}"
+                                         BytesDone="{Binding Progress.BytesDone}"
+                                         BytesTotal="{Binding Progress.BytesTotal}"
+                                         BytesPerSecond="{Binding Progress.BytesPerSecond}"
+                                         Remaining="{Binding Progress.Eta}"
+                                         CurrentItem="{Binding Progress.CurrentItem}"
+                                         CancelCommand="{Binding CancelCommand}"
+                                         CancelText="Cancel update" />
+                    </c:HeroCard>
+                    <c:ModProgressGrid Grid.Row="1" Title="Activity" ItemsSource="{Binding Progress.Rows}" />
+                </Grid>
+
+                <!-- What a check found -->
+                <Grid IsVisible="{Binding HasUpdates}" RowDefinitions="*,Auto,Auto">
+                    <DataGrid ItemsSource="{Binding Rows}" IsReadOnly="True" MinHeight="140" AutoGenerateColumns="False"
+                              GridLinesVisibility="Horizontal" CanUserReorderColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="STATUS" Width="104" SortMemberPath="Change">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="u:UpdateRow">
+                                        <Border Classes="pill" Margin="12,0,0,0"
+                                                Classes.amber="{Binding IsUpdated}"
+                                                Classes.success="{Binding IsNew}"
+                                                Classes.danger="{Binding IsRemoved}">
+                                            <TextBlock Text="{Binding StatusText}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="NAME" Width="*" MinWidth="180" SortMemberPath="Name">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="u:UpdateRow">
+                                        <TextBlock Margin="12,0" VerticalAlignment="Center" Text="{Binding Name}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="INSTALLED" Width="*" MinWidth="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="u:UpdateRow">
+                                        <TextBlock Classes="mono muted" Margin="12,0" VerticalAlignment="Center"
+                                                   Text="{Binding InstalledText}" TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding InstalledText}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="AVAILABLE" Width="*" MinWidth="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="u:UpdateRow">
+                                        <Grid Margin="12,0" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                                            <PathIcon Classes="small muted" Margin="0,0,8,0"
+                                                      Data="{StaticResource Icon.ArrowRight}"
+                                                      IsVisible="{Binding !IsRemoved}" />
+                                            <TextBlock Grid.Column="1" Classes="mono" VerticalAlignment="Center"
+                                                       Text="{Binding AvailableText}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding AvailableText}" />
+                                            <TextBlock Grid.Column="2" Classes="caption muted" Margin="8,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding HasNote}" Text="{Binding Note}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <TextBlock Grid.Row="1" Classes="caption muted" TextWrapping="Wrap" Margin="0,8,0,0"
+                               IsVisible="{Binding HasUncheckedRepos}" Text="{Binding UncheckedReposText}" />
+
+                    <Expander Grid.Row="2" Margin="0,12,0,0" HorizontalAlignment="Stretch"
+                              IsVisible="{Binding HasChangelog}">
+                        <Expander.Header>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="strong" VerticalAlignment="Center" Text="What's new" />
+                                <TextBlock Grid.Column="1" Classes="caption muted" VerticalAlignment="Center"
+                                           Text="{Binding ChangelogSummary}" />
+                            </Grid>
+                        </Expander.Header>
+                        <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Changelogs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="{StaticResource Space.16}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="u:RepoChangelog">
+                                        <StackPanel Spacing="{StaticResource Space.4}">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}"
+                                                            VerticalAlignment="Center">
+                                                    <TextBlock Classes="eyebrow" Text="{Binding Repo}" />
+                                                    <TextBlock Classes="caption muted" Text="{Binding CountText}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Classes="ghost small"
+                                                        IsVisible="{Binding HasCompareUrl}"
+                                                        Command="{Binding $parent[UserControl].((vm:UpdatesViewModel)DataContext).OpenCompareCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="Open the full list of changes on GitHub.">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                                        <TextBlock Text="View on GitHub" />
+                                                        <PathIcon Classes="small" Data="{StaticResource Icon.ExternalLink}" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding Commits}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="u:ChangelogCommit">
+                                                        <Border Classes="row">
+                                                            <Grid ColumnDefinitions="64,72,*" VerticalAlignment="Center">
+                                                                <TextBlock Classes="caption muted" VerticalAlignment="Center"
+                                                                           Text="{Binding DateText}" />
+                                                                <TextBlock Grid.Column="1" Classes="mono muted" VerticalAlignment="Center"
+                                                                           Text="{Binding ShortSha}" />
+                                                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                                                           Text="{Binding Message}" TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding Message}" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Expander>
+                </Grid>
+            </Panel>
         </Grid>
-    </Grid>
+    </ScrollViewer>
 </UserControl>
