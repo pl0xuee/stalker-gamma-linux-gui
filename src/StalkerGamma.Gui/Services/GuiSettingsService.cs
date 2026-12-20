@@ -35,10 +35,11 @@ public sealed class GuiSettingsService
 
     public async Task SaveAsync()
     {
-        var json = Serialize();
         await _saveLock.WaitAsync();
         try
         {
+            // Inside the lock, so overlapping saves can't land an older snapshot last.
+            var json = Serialize();
             EnsureDirectory();
             await AtomicFile.WriteAllTextAsync(FilePath, json, PrivateFile);
         }
