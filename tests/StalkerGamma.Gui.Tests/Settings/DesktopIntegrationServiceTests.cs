@@ -88,7 +88,7 @@ public sealed class DesktopIntegrationServiceTests : IDisposable
         await desktop.InstallAsync(CancellationToken.None);
 
         Assert.Equal(DesktopEntryState.Installed, desktop.State);
-        Assert.Equal(_dir.Join("data", "applications", "stalker-gamma-gui.desktop"), desktop.EntryPath);
+        Assert.Equal(_dir.Join("data", "applications", "io.github.pl0xuee.StalkerGammaGui.desktop"), desktop.EntryPath);
         Assert.Equal("png", File.ReadAllText(desktop.IconPath));
         Assert.Equal(1, _refreshes);
 

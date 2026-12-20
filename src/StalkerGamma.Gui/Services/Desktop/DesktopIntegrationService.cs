@@ -26,7 +26,8 @@ public enum DesktopEntryState
 /// </summary>
 public sealed class DesktopIntegrationService
 {
-    public const string EntryFileName = "stalker-gamma-gui.desktop";
+    /// <summary>The AppStream id, as in the AppImage's metainfo, so software centres match the entry to it.</summary>
+    public const string EntryFileName = "io.github.pl0xuee.StalkerGammaGui.desktop";
 
     public const string IconName = "stalker-gamma-gui";
 

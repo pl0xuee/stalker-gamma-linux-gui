@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.pl0xuee.StalkerGammaGui</id>
+  <name>Stalker GAMMA GUI</name>
+  <summary>Install, update and play S.T.A.L.K.E.R. G.A.M.M.A. on Linux</summary>
+  <developer id="io.github.pl0xuee">
+    <name>pl0xuee</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>
+      A desktop app for the S.T.A.L.K.E.R. G.A.M.M.A. modpack on Linux and the Steam Deck. It
+      installs Anomaly and GAMMA, adds the game to Steam with Proton, keeps it up to date and lets
+      you turn mods on or off, without a terminal.
+    </p>
+    <ul>
+      <li>One-click install that checks disk space first and picks up where it left off</li>
+      <li>Steam setup with Valve Proton or GE-Proton, and launch options</li>
+      <li>Update checks with what's new and a backup before updating</li>
+      <li>Verify, back up and clean up an install</li>
+      <li>Mods and Mod Organizer profiles, kept safe while Mod Organizer runs</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.pl0xuee.StalkerGammaGui.desktop</launchable>
+  <url type="homepage">https://github.com/pl0xuee/stalker-gamma-linux-gui</url>
+  <url type="bugtracker">https://github.com/pl0xuee/stalker-gamma-linux-gui/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The Install page</caption>
+      <image>https://raw.githubusercontent.com/pl0xuee/stalker-gamma-linux-gui/main/docs/images/install-page.png</image>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.2.0" date="2026-12-01">
+      <url type="details">https://github.com/pl0xuee/stalker-gamma-linux-gui/releases/tag/v0.2.0</url>
+    </release>
+  </releases>
+</component>

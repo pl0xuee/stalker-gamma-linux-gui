@@ -8,11 +8,17 @@ APPDIR="$ROOT/packaging/StalkerGammaGui.AppDir"
 PUBLISH="$ROOT/publish"
 OUT="$ROOT/StalkerGammaGui-x86_64.AppImage"
 
-VERSION="${VERSION:-0.1.0}"
+# Empty means the Version in Directory.Build.props, so a local build reports the real version.
+# CI passes the tag's version for releases.
+VERSION="${VERSION:-}"
 
-rm -rf "$PUBLISH" "$APPDIR/usr"
+# Only usr/bin is generated; usr/share (AppStream metainfo, menu entry link) is checked in.
+rm -rf "$PUBLISH" "$APPDIR/usr/bin"
+# InvariantGlobalization: the app has no translations, and without it .NET needs the host's ICU,
+# which an AppImage can't count on.
 dotnet publish "$ROOT/src/StalkerGamma.Gui/StalkerGamma.Gui.csproj" \
-    -c Release -r linux-x64 --self-contained -o "$PUBLISH" -p:Version="$VERSION"
+    -c Release -r linux-x64 --self-contained -o "$PUBLISH" \
+    -p:InvariantGlobalization=true ${VERSION:+"-p:Version=$VERSION"}
 rm -f "$PUBLISH"/*.pdb
 
 "$ROOT/scripts/setup-deps.sh" "$PUBLISH"

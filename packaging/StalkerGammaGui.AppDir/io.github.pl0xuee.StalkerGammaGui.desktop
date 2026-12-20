@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Stalker GAMMA GUI
+GenericName=Modpack launcher
+Comment=Install, update and play S.T.A.L.K.E.R. G.A.M.M.A. on Linux
+Keywords=stalker;gamma;anomaly;modpack;mod organizer;proton;
+Exec=StalkerGamma.Gui
+Icon=stalker-gamma-gui
+Terminal=false
+Categories=Game;
+StartupWMClass=StalkerGamma.Gui

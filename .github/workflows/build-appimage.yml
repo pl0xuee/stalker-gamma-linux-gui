@@ -11,8 +11,13 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR replaces the running build. Release tags always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
-  appimage:
+  test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -21,15 +26,77 @@ jobs:
       - name: Install .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
+      - name: Cache NuGet packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # The tests don't load libcurl-impersonate or 7z.so, so setup-deps.sh isn't needed here.
+      - name: Build
+        run: dotnet build StalkerGamma.Gui.slnx -c Release
+
+      # GUI, engine and 7-Zip binding tests. XDG_CONFIG_HOME keeps anything that slips past the
+      # tests' own temp folders out of the runner's home.
+      - name: Test
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/xdg
+        run: >
+          dotnet test StalkerGamma.Gui.slnx -c Release --no-build
+          --filter "Category!=Network"
+          --logger trx --results-directory "${{ runner.temp }}/test-results"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: ${{ runner.temp }}/test-results/*.trx
+
+  appimage:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # Tags stamp their own version; other builds keep the one in Directory.Build.props.
       - name: Determine version
         id: version
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the desktop entry and metainfo
+        run: |
+          appdir=packaging/StalkerGammaGui.AppDir
+          if command -v desktop-file-validate >/dev/null; then
+            desktop-file-validate "$appdir/io.github.pl0xuee.StalkerGammaGui.desktop"
+          else
+            echo "::notice::desktop-file-validate isn't installed on this runner; skipped"
+          fi
+          if command -v appstreamcli >/dev/null; then
+            appstreamcli validate-tree --no-net "$appdir"
+          else
+            echo "::notice::appstreamcli isn't installed on this runner; skipped"
           fi
 
       - name: Build AppImage
@@ -57,10 +124,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: StalkerGammaGui-x86_64
+      # The tag, the app's own version, the metainfo and the changelog have to agree, or the
+      # release isn't published.
+      - name: Check the version matches
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          props="$(sed -n 's/.*<Version[^>]*>\([^<]*\)<\/Version>.*/\1/p' Directory.Build.props)"
+          if [[ "v$props" != "$tag" ]]; then
+            echo "::error::Tag $tag doesn't match Version $props in Directory.Build.props"
+            exit 1
+          fi
+          metainfo=packaging/StalkerGammaGui.AppDir/usr/share/metainfo/io.github.pl0xuee.StalkerGammaGui.appdata.xml
+          if ! grep -q "<release version=\"$props\"" "$metainfo"; then
+            echo "::error::$metainfo has no <release version=\"$props\">"
+            exit 1
+          fi
 
       - name: Extract changelog for this tag
         id: changelog
@@ -73,20 +151,22 @@ jobs:
             grab {print}
           ' CHANGELOG.md)"
           if [[ -z "${notes//[[:space:]]/}" ]]; then
-            echo "No CHANGELOG.md section for $tag; falling back to auto-generated notes." >&2
-            echo "have_notes=false" >> "$GITHUB_OUTPUT"
-          else
-            {
-              echo "notes<<EOF"
-              echo "$notes"
-              echo "EOF"
-            } >> "$GITHUB_OUTPUT"
-            echo "have_notes=true" >> "$GITHUB_OUTPUT"
+            echo "::error::CHANGELOG.md has no '## $tag' section"
+            exit 1
           fi
+          {
+            echo "notes<<EOF"
+            echo "$notes"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: StalkerGammaGui-x86_64
 
       - name: Create release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: StalkerGammaGui-x86_64.AppImage
-          body: ${{ steps.changelog.outputs.have_notes == 'true' && steps.changelog.outputs.notes || '' }}
-          generate_release_notes: ${{ steps.changelog.outputs.have_notes != 'true' }}
+          body: ${{ steps.changelog.outputs.notes }}
