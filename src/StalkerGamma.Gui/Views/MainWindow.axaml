@@ -28,7 +28,7 @@
             <Style Selector="Border#Rail">
                 <Setter Property="Width" Value="56"/>
             </Style>
-            <Style Selector="StackPanel#Brand, StackPanel#RailFooter, StackPanel.nav-text">
+            <Style Selector="StackPanel#Brand, StackPanel#RailFooter, StackPanel.nav-text, Panel.nav-badge">
                 <Setter Property="IsVisible" Value="False"/>
             </Style>
             <Style Selector="PathIcon#BrandMark">
@@ -124,15 +124,21 @@
                          SelectedItem="{Binding SelectedNavItem}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:NavItem">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
                                 <PathIcon Classes="nav-icon" Data="{Binding Geometry}"
                                           VerticalAlignment="Center"/>
-                                <StackPanel Classes="nav-text" VerticalAlignment="Center" Spacing="1">
+                                <StackPanel Grid.Column="1" Classes="nav-text" VerticalAlignment="Center"
+                                            Spacing="1" Margin="12,0,0,0">
                                     <TextBlock Classes="nav-label" Text="{Binding Name}"/>
                                     <TextBlock Classes="nav-hint" Text="{Binding Hint}"
                                                IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                 </StackPanel>
-                            </StackPanel>
+                                <Panel Grid.Column="2" Classes="nav-badge" Margin="8,0,0,0">
+                                    <Border Classes="badge" IsVisible="{Binding HasBadge}">
+                                        <TextBlock Text="{Binding BadgeText}" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Panel>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

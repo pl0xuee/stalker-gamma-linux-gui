@@ -1,11 +1,37 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="StalkerGamma.Gui.App"
-             xmlns:local="using:StalkerGamma.Gui"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:v="using:StalkerGamma.Gui.Views"
              RequestedThemeVariant="Dark">
 
+    <!-- One cached view per page, so a page keeps its scroll and expander state. -->
     <Application.DataTemplates>
-        <local:ViewLocator />
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:HomeViewModel"><v:HomeView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:InstallViewModel"><v:InstallView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:SteamSetupViewModel"><v:SteamSetupView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:UpdatesViewModel"><v:UpdatesView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:ModsViewModel"><v:ModsView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:Mo2ProfilesViewModel"><v:Mo2ProfilesView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:ToolsViewModel"><v:ToolsView /></DataTemplate>
+        </c:PageTemplate>
+        <c:PageTemplate>
+            <DataTemplate DataType="vm:SettingsViewModel"><v:SettingsView /></DataTemplate>
+        </c:PageTemplate>
     </Application.DataTemplates>
 
     <!-- Zone PDA design system: tokens and icons here, control styles and patterns below.

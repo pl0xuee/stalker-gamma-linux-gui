@@ -4,6 +4,8 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,21 +15,36 @@ using StalkerGamma.Gui.Services;
 
 namespace StalkerGamma.Gui.ViewModels;
 
-/// <summary>Icon is an SVG path (24x24 grid) drawn by a PathIcon, so every glyph renders at the same size.</summary>
-/// <param name="LockDuringRun">
+/// <summary>An entry in the rail.</summary>
+/// <param name="icon">Key of the icon resource, e.g. "Icon.Play".</param>
+/// <param name="lockDuringRun">
 /// Page edits files the engine is using (settings, modlist.txt, MO2 profiles), so it's greyed
 /// out while an operation runs.
 /// </param>
-public sealed record NavItem(
-    string Name,
-    string Icon,
-    PageKey Key,
-    ViewModelBase Page,
-    string Hint = "",
-    bool LockDuringRun = false
-)
+public sealed partial class NavItem(
+    string name,
+    string icon,
+    PageKey key,
+    ViewModelBase page,
+    string hint,
+    bool lockDuringRun = false
+) : ObservableObject
 {
-    public Avalonia.Media.Geometry Geometry { get; } = Avalonia.Media.Geometry.Parse(Icon);
+    public string Name { get; } = name;
+    public PageKey Key { get; } = key;
+    public ViewModelBase Page { get; } = page;
+    public string Hint { get; } = hint;
+    public bool LockDuringRun { get; } = lockDuringRun;
+
+    public Geometry? Geometry { get; } =
+        Application.Current?.TryGetResource(icon, null, out var value) == true ? value as Geometry : null;
+
+    /// <summary>Short count shown on the item (pending updates, say); null or empty hides it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBadge))]
+    public partial string? BadgeText { get; set; }
+
+    public bool HasBadge => !string.IsNullOrEmpty(BadgeText);
 }
 
 /// <summary>A button on an alert banner.</summary>
@@ -42,20 +59,6 @@ public sealed record AlertItem(
     bool Dismissible,
     IRelayCommand Dismiss
 );
-
-internal static class NavIcons
-{
-    public const string Install = "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z";
-    public const string Updates =
-        "M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8A5.87 5.87 0 0 1 6 12c0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z";
-    public const string Mods =
-        "M3 14h4v-4H3v4zm0 5h4v-4H3v4zM3 9h4V5H3v4zm5 5h13v-4H8v4zm0 5h13v-4H8v4zM8 5v4h13V5H8z";
-    public const string Profiles =
-        "M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z";
-    public const string Settings =
-        "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z";
-    public const string Steam = "M8 5v14l11-7z";
-}
 
 public partial class MainViewModel : ViewModelBase
 {
@@ -97,12 +100,14 @@ public partial class MainViewModel : ViewModelBase
     public partial bool FollowLog { get; set; } = true;
 
     public MainViewModel(
+        HomeViewModel home,
         InstallViewModel install,
         UpdatesViewModel updates,
         ModsViewModel mods,
         Mo2ProfilesViewModel profiles,
         SettingsViewModel settings,
         SteamSetupViewModel steamSetup,
+        ToolsViewModel tools,
         OperationRunner runner,
         IUtilitiesReady utilitiesReady,
         LogService log,
@@ -110,7 +115,8 @@ public partial class MainViewModel : ViewModelBase
         NavigationService navigation,
         AppAlertsService alerts,
         SettingsService settingsService,
-        IDialogService dialogs
+        IDialogService dialogs,
+        InstallStateService installState
     )
     {
         _runner = runner;
@@ -120,27 +126,23 @@ public partial class MainViewModel : ViewModelBase
         _dialogs = dialogs;
         NavItems =
         [
-            // Ordered by a newcomer's journey: install → play via Steam → keep updated → tinker.
-            new NavItem("INSTALL", NavIcons.Install, PageKey.Install, install, "Start here"),
-            new NavItem("STEAM", NavIcons.Steam, PageKey.Steam, steamSetup, "Add to Steam & play"),
-            new NavItem("UPDATES", NavIcons.Updates, PageKey.Updates, updates, "Get the latest GAMMA"),
-            new NavItem("MODS", NavIcons.Mods, PageKey.Mods, mods, "Turn mods on or off", LockDuringRun: true),
+            // Ordered by a player's journey: play, or install first, then Steam, then keeping
+            // the install up to date and tinkering with it.
+            new NavItem("PLAY", "Icon.Play", PageKey.Home, home, "Launch & status"),
+            new NavItem("INSTALL", "Icon.Download", PageKey.Install, install, "Install or resume"),
+            new NavItem("STEAM", "Icon.Steam", PageKey.Steam, steamSetup, "Add to Steam & Proton"),
+            new NavItem("UPDATES", "Icon.Refresh", PageKey.Updates, updates, "Get the latest GAMMA"),
+            new NavItem("MODS", "Icon.Mods", PageKey.Mods, mods, "Turn mods on or off", lockDuringRun: true),
             new NavItem(
                 "MO2 PROFILES",
-                NavIcons.Profiles,
+                "Icon.Profiles",
                 PageKey.Mo2Profiles,
                 profiles,
                 "Mod Organizer profiles",
-                LockDuringRun: true
+                lockDuringRun: true
             ),
-            new NavItem(
-                "SETTINGS",
-                NavIcons.Settings,
-                PageKey.Settings,
-                settings,
-                "Folders & downloads",
-                LockDuringRun: true
-            ),
+            new NavItem("TOOLS", "Icon.Wrench", PageKey.Tools, tools, "Verify, back up, clean up"),
+            new NavItem("SETTINGS", "Icon.Settings", PageKey.Settings, settings, "Folders & app", lockDuringRun: true),
         ];
         navigation.SetHost(ShowPageAsync);
         alerts.Alerts.CollectionChanged += (_, _) => SyncAlerts();
@@ -228,7 +230,8 @@ public partial class MainViewModel : ViewModelBase
         }
         ShowSettingsAlert(settingsService);
 
-        _ = navigation.NavigateAsync(PageKey.Install);
+        // Once GAMMA is in place the player comes back to play it; before that, to install it.
+        _ = navigation.NavigateAsync(installState.Current.GammaInstalled ? PageKey.Home : PageKey.Install);
     }
 
     partial void OnSelectedNavItemChanged(NavItem? value)
