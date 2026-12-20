@@ -3,7 +3,8 @@
 The GUI is an Avalonia 12 app (`src/StalkerGamma.Gui`) on top of the vendored engine
 (`src/Stalker.Gamma`, see VENDORED.md). View models never call the engine or the desktop
 directly; they go through the shared services below. All services are singletons in the
-Microsoft.Extensions.DependencyInjection container built in `App.axaml.cs`.
+Microsoft.Extensions.DependencyInjection container built in `App.axaml.cs`; tests reach the
+same container through `App.Services`.
 
 ## Shared services
 
@@ -52,6 +53,31 @@ only through the foundation, never from a page package.
 | `DiskInfoService` | `GetFreeBytes`, `GetMount`, `GetDirectorySizeAsync` (cached for 10 minutes), `FormatBytes`. |
 | `IBackupService` | Backups of a profile's player data. Implemented by the Tools package in `Services/Maintenance/BackupService.cs`. |
 
+### Pages and the shell
+
+| Type | What it does |
+| --- | --- |
+| `PageKey` | `Home`, `Install`, `Steam`, `Updates`, `Mods`, `Mo2Profiles`, `Tools`, `Settings`: one per rail entry, in rail order. |
+| `NavItem` | A rail entry (in `ViewModels/MainViewModel.cs`): `Name`, `Key`, `Page`, `Hint`, `LockDuringRun`, `Geometry` (from the `Icon.*` resource it was given) and an observable `BadgeText` (`HasBadge`). |
+| `MainViewModel` | The navigation host. `NavItems`, `SelectedNavItem`, `CurrentNavItem`, `IsPageLocked`, `Alerts` (the `AppAlertsService` list as Callouts). Starts on PLAY when GAMMA is installed, otherwise on Install. |
+| `PageTemplate` | `Controls/PageTemplate.cs`. Wraps a page's `DataTemplate` in `App.axaml` and builds its view once per view model, so a page keeps its scroll and expander state. A view still shown elsewhere gets a fresh copy. |
+
+Rail order, icons and hints:
+
+| Page | Icon | Hint | Locked while a run is in progress |
+| --- | --- | --- | --- |
+| PLAY | `Icon.Play` | Launch & status | no |
+| INSTALL | `Icon.Download` | Install or resume | no |
+| STEAM | `Icon.Steam` | Add to Steam & Proton | no |
+| UPDATES | `Icon.Refresh` | Get the latest GAMMA | no |
+| MODS | `Icon.Mods` | Turn mods on or off | yes |
+| MO2 PROFILES | `Icon.Profiles` | Mod Organizer profiles | yes |
+| TOOLS | `Icon.Wrench` | Verify, back up, clean up | no |
+| SETTINGS | `Icon.Settings` | Folders & app | yes |
+
+A new page needs a `PageKey`, a `NavItem` in `MainViewModel`, a view model implementing
+`IPageViewModel`, and a `PageTemplate` entry in `App.axaml` (all foundation or shell files).
+
 ### Steam
 
 `SteamPreflightService` checks Steam, Proton and protontricks for a profile (`CheckAsync`) and
@@ -64,7 +90,7 @@ Each package changes only its own files. Shared files belong to the foundation.
 
 | Area | Files |
 | --- | --- |
-| Foundation | `App.axaml(.cs)`, `Program.cs`, `ViewLocator.cs`, `ViewModels/ViewModelBase.cs`, `Styles/**`, `Controls/**`, `Models/CliSettings.cs`, the shared services above, the vendored engine, `Directory.Build.props`, `global.json`, this file |
+| Foundation | `App.axaml(.cs)`, `Program.cs`, `ViewModels/ViewModelBase.cs`, `Styles/**`, `Controls/**`, `Models/**`, `Utilities/ModOrganizerIni.cs`, `Utilities/GammaLayout.cs`, the shared services above, the vendored engine, `Directory.Build.props`, `global.json`, this file |
 | Shell | `Views/MainWindow.axaml(.cs)`, `ViewModels/MainViewModel.cs`, `Views/Shell/**`, `Services/Shell/**` |
 | Play | `ViewModels/HomeViewModel.cs`, `Views/HomeView.axaml(.cs)`, `Views/Home/**`, `Services/Play/**` |
 | Install | `ViewModels/InstallViewModel.cs`, `Views/InstallView.axaml(.cs)`, `Views/Install/**`, `Services/Install/**` |
@@ -74,8 +100,37 @@ Each package changes only its own files. Shared files belong to the foundation.
 | Tools | `ViewModels/ToolsViewModel.cs`, `Views/ToolsView.axaml(.cs)`, `Views/Tools/**`, `Services/Maintenance/**`, `Services/AnomalyService.cs` |
 | Settings and distribution | `ViewModels/SettingsViewModel.cs`, `Views/SettingsView.axaml(.cs)`, `Views/Settings/**`, `Services/Desktop/**`, `Services/AppUpdateService.cs`, packaging and scripts |
 
+Each area's `Services/<Area>/<Area>ServiceRegistration.cs` belongs to that area, even though
+the foundation created it.
+
 Tests follow the same split: `tests/StalkerGamma.Gui.Tests/<Area>/**` belongs to the area,
-`tests/StalkerGamma.Gui.Tests/Foundation/**` to the foundation.
+`tests/StalkerGamma.Gui.Tests/Foundation/**` and `Smoke/**` to the foundation.
+
+## Pages as the foundation left them
+
+The PLAY and Tools pages start as small working pages: a `PageHeader` and an `EmptyState` that
+follows the install state (nothing installed, an unfinished install or update, installed) and
+sends the player to the page that helps. `HomeViewModel.Classify(InstallState, pendingCommand)`
+is the pure state choice. `Services/Updates/BackgroundUpdateChecker` is registered as an
+`IStartupTask` and doesn't check anything yet. `Services/Maintenance/BackupService` throws
+`NotSupportedException`. Their areas replace all of these.
+
+## Smoke tests
+
+`tests/StalkerGamma.Gui.Tests/Smoke` opens the real `MainWindow` on the shared headless app and
+checks what a player sees, so they hold however the shell and pages change inside:
+
+- every `PageKey` navigates and shows a `UserControl` named after its view model (`XViewModel`
+  shows `XView`), never the type-name fallback;
+- the rail lists the eight pages once, in the order above, each with an icon and a hint;
+- returning to a page shows the same view instance;
+- with no active profile, the Install page shows text that mentions the profile;
+- while a run is in progress Mods, MO2 Profiles and Settings are disabled and Install and PLAY
+  are not, and Mods is usable again once the run ends.
+
+They rely on `MainWindow` taking `MainViewModel` as its `DataContext`, on
+`MainViewModel.NavItems` (`Key`, `Page`, `Geometry`, `Hint`), and on `NavigationService`. Keep
+those working, or change the smoke tests in the same commit.
 
 ## Registering services
 
@@ -84,14 +139,19 @@ in its own file:
 
 | Area | Method | File |
 | --- | --- | --- |
-| Shell | `AddShellServices` | `Services/Shell/ShellServiceRegistration.cs` |
-| Play | `AddPlayServices` | `Services/Play/PlayServiceRegistration.cs` |
-| Install | `AddInstallServices` | `Services/Install/InstallServiceRegistration.cs` |
-| Steam | `AddSteamServices` | `Services/Steam/SteamServiceRegistration.cs` |
-| Updates | `AddUpdatesServices` | `Services/Updates/UpdatesServiceRegistration.cs` |
-| Tools | `AddMaintenanceServices` | `Services/Maintenance/MaintenanceServiceRegistration.cs` |
-| Mods and MO2 profiles | `AddModsServices` | `Services/Mods/ModsServiceRegistration.cs` |
-| Settings and distribution | `AddDesktopServices` | `Services/Desktop/DesktopServiceRegistration.cs` |
+| Area | Method | File | Registers today |
+| --- | --- | --- | --- |
+| Shell | `AddShellServices` | `Services/Shell/ShellServiceRegistration.cs` | `MainViewModel` |
+| Play | `AddPlayServices` | `Services/Play/PlayServiceRegistration.cs` | `HomeViewModel` |
+| Install | `AddInstallServices` | `Services/Install/InstallServiceRegistration.cs` | `InstallViewModel` |
+| Steam | `AddSteamServices` | `Services/Steam/SteamServiceRegistration.cs` | `SteamLocator`, `CompatToolCatalog`, `ShortcutsVdfService`, `ConfigVdfService`, `SteamProcessService`, `ProtonPrefixService`, `ProtontricksService`, `SteamGridArtService`, `SteamIntegrationService`, `SteamPreflightService`, `SteamSetupViewModel` |
+| Updates | `AddUpdatesServices` | `Services/Updates/UpdatesServiceRegistration.cs` | `GetRemoteGitRepoCommit`, `UpdatesViewModel`, `BackgroundUpdateChecker` (also as `IStartupTask`) |
+| Tools | `AddMaintenanceServices` | `Services/Maintenance/MaintenanceServiceRegistration.cs` | `AnomalyService`, `IBackupService` as `BackupService`, `ToolsViewModel` |
+| Mods and MO2 profiles | `AddModsServices` | `Services/Mods/ModsServiceRegistration.cs` | `UltrawideFixService`, `ModsViewModel`, `Mo2ProfilesViewModel` |
+| Settings and distribution | `AddDesktopServices` | `Services/Desktop/DesktopServiceRegistration.cs` | `AppUpdateService`, `SettingsViewModel` |
+
+Each method lives in a static class named after its file, in the folder's namespace
+(`StalkerGamma.Gui.Services.<Area>`).
 
 A package registers its new services only in its own file, as singletons:
 
