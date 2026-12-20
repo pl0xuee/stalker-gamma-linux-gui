@@ -107,7 +107,8 @@ public static class NetworkErrors
         new[] { "network", "connection", "timed out", "resolve", "socket", "ssl", "tls", "early eof", "unexpected eof" }
             .Any(k => message.Contains(k, StringComparison.OrdinalIgnoreCase));
 
-    private static IEnumerable<Exception> Flatten(Exception root)
+    /// <summary>The exception and every inner and aggregated exception, outermost first.</summary>
+    internal static IEnumerable<Exception> Flatten(Exception root)
     {
         var stack = new Stack<Exception>();
         stack.Push(root);
