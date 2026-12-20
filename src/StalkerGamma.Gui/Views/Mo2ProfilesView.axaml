@@ -6,15 +6,21 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*">
         <StackPanel Grid.Row="0" Spacing="2">
             <TextBlock Classes="eyebrow" Text="MOD ORGANIZER"/>
-            <TextBlock Classes="h1" Text="MO2 Profiles"/>
-            <TextBlock Classes="muted" Text="{Binding CurrentProfileText}" Margin="0,6,0,0"/>
-            <TextBlock Classes="muted" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+            <TextBlock Classes="display" Text="MO2 Profiles"/>
+            <TextBlock Classes="small muted" Text="{Binding CurrentProfileText}" Margin="0,4,0,0"
+                       IsVisible="{Binding CurrentProfileText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Classes="small muted" Text="{Binding StatusText}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <WrapPanel Grid.Row="1" Margin="0,12,0,0">
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,6"/>
+            <Button Command="{Binding RefreshCommand}" Margin="0,0,8,6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource Icon.Refresh}"/>
+                    <TextBlock Text="Refresh"/>
+                </StackPanel>
+            </Button>
             <Button Content="Set as selected" Command="{Binding SetSelectedCommand}" Margin="0,0,8,6"/>
-            <Button Content="Delete" Command="{Binding DeleteSelectedCommand}" Margin="0,0,8,6"/>
+            <Button Content="Delete" Classes="danger" Command="{Binding DeleteSelectedCommand}" Margin="0,0,8,6"/>
         </WrapPanel>
 
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,12">

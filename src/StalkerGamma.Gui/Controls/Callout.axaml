@@ -1,0 +1,93 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <ControlTheme x:Key="{x:Type c:Callout}" TargetType="c:Callout">
+        <Setter Property="Background" Value="{StaticResource Brush.InfoTint}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.InfoEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Control}" />
+        <Setter Property="Padding" Value="16,12,12,12" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <Panel>
+                        <Rectangle x:Name="PART_Rule" Width="3" HorizontalAlignment="Left"
+                                   Fill="{StaticResource Brush.Info}" />
+                        <Grid Margin="{TemplateBinding Padding}" ColumnDefinitions="Auto,*,Auto,Auto">
+                            <PathIcon x:Name="PART_Icon" Classes="callout"
+                                      VerticalAlignment="Top" Margin="0,1,12,0"
+                                      Data="{StaticResource Icon.Info}"
+                                      Foreground="{StaticResource Brush.Info}" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock x:Name="PART_Title" Classes="strong" TextWrapping="Wrap"
+                                           Foreground="{StaticResource Brush.Info}"
+                                           Text="{TemplateBinding Title}"
+                                           IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="small" TextWrapping="Wrap"
+                                           Text="{TemplateBinding Message}"
+                                           IsVisible="{TemplateBinding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                            <ContentPresenter Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Actions}"
+                                              IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <Button x:Name="PART_Dismiss" Grid.Column="3" Classes="icon small"
+                                    Margin="8,-4,-4,-4" VerticalAlignment="Top"
+                                    ToolTip.Tip="Dismiss"
+                                    IsVisible="{TemplateBinding IsDismissible}">
+                                <PathIcon Data="{StaticResource Icon.Close}" />
+                            </Button>
+                        </Grid>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:warning">
+            <Setter Property="Background" Value="{StaticResource Brush.AmberTint}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.AmberEdge}" />
+            <Style Selector="^ /template/ Rectangle#PART_Rule">
+                <Setter Property="Fill" Value="{StaticResource Brush.Amber}" />
+            </Style>
+            <Style Selector="^ /template/ PathIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Warning}" />
+                <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+            </Style>
+            <Style Selector="^ /template/ TextBlock#PART_Title">
+                <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+            </Style>
+        </Style>
+        <Style Selector="^:danger">
+            <Setter Property="Background" Value="{StaticResource Brush.DangerTint}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.DangerEdge}" />
+            <Style Selector="^ /template/ Rectangle#PART_Rule">
+                <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+            </Style>
+            <Style Selector="^ /template/ PathIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Close}" />
+                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+            </Style>
+            <Style Selector="^ /template/ TextBlock#PART_Title">
+                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+            </Style>
+        </Style>
+        <Style Selector="^:success">
+            <Setter Property="Background" Value="{StaticResource Brush.SuccessTint}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.SuccessEdge}" />
+            <Style Selector="^ /template/ Rectangle#PART_Rule">
+                <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+            </Style>
+            <Style Selector="^ /template/ PathIcon#PART_Icon">
+                <Setter Property="Data" Value="{StaticResource Icon.Check}" />
+                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+            </Style>
+            <Style Selector="^ /template/ TextBlock#PART_Title">
+                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+            </Style>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

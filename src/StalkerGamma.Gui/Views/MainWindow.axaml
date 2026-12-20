@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+        xmlns:c="using:StalkerGamma.Gui.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="720"
@@ -10,23 +11,60 @@
         Width="1160" Height="760" MinWidth="640" MinHeight="600"
         Title="S.T.A.L.K.E.R. GAMMA">
 
-    <DockPanel>
+    <!-- Below 1000px the rail folds to icons so the pages keep their width (the window
+         goes down to 640px for tiling window managers). -->
+    <Window.Styles>
+        <Style Selector="Border#Rail">
+            <Setter Property="Width" Value="212"/>
+        </Style>
+        <Style Selector="DockPanel#Page">
+            <Setter Property="Margin" Value="{StaticResource Pad.Page}"/>
+        </Style>
+        <Style Selector="PathIcon#BrandMark">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <ContainerQuery Name="Shell" Query="max-width:999">
+            <Style Selector="Border#Rail">
+                <Setter Property="Width" Value="56"/>
+            </Style>
+            <Style Selector="StackPanel#Brand, StackPanel#RailFooter, StackPanel.nav-text">
+                <Setter Property="IsVisible" Value="False"/>
+            </Style>
+            <Style Selector="PathIcon#BrandMark">
+                <Setter Property="IsVisible" Value="True"/>
+            </Style>
+            <Style Selector="ListBox.nav ListBoxItem" x:DataType="vm:NavItem">
+                <Setter Property="ToolTip.Tip" Value="{Binding Name}"/>
+                <Setter Property="Padding" Value="20,14"/>
+            </Style>
+            <Style Selector="DockPanel#Page">
+                <Setter Property="Margin" Value="20,20"/>
+            </Style>
+        </ContainerQuery>
+    </Window.Styles>
+
+    <DockPanel Container.Name="Shell" Container.Sizing="Width">
         <!-- Status bar -->
-        <Border DockPanel.Dock="Bottom" Padding="14,8" Background="{StaticResource ZonePanel}"
-                BorderThickness="0,1,0,0" BorderBrush="{StaticResource ZoneHairline}">
+        <Border DockPanel.Dock="Bottom" Padding="14,6" Background="{StaticResource Brush.Rail}"
+                BorderThickness="0,1,0,0" BorderBrush="{StaticResource Brush.Hairline}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Log"
+                <Button DockPanel.Dock="Right" Classes="small ghost"
                         Command="{Binding ToggleLogPaneCommand}" Margin="8,0,0,0"
-                        ToolTip.Tip="Show or hide the detailed activity log. Useful when asking for help."/>
-                <Button DockPanel.Dock="Right" Content="Cancel"
+                        ToolTip.Tip="Show or hide the detailed activity log. Useful when asking for help.">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Classes="small" Data="{StaticResource Icon.Terminal}"/>
+                        <TextBlock Text="Log"/>
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" Classes="small danger" Content="Cancel"
                         Command="{Binding CancelCommand}"
                         IsVisible="{Binding IsBusy}" Margin="8,0,0,0"/>
-                <ProgressBar DockPanel.Dock="Right" Width="200" Height="10"
+                <ProgressBar DockPanel.Dock="Right" Width="200"
                              Minimum="0" Maximum="1"
                              Value="{Binding OverallProgress}"
                              IsVisible="{Binding IsBusy}" Margin="12,0,0,0"/>
                 <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center"
-                           Classes="mono" Foreground="{StaticResource ZoneMuted}"
+                           Classes="mono muted"
                            TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
@@ -34,19 +72,31 @@
         <!-- Log pane -->
         <Border DockPanel.Dock="Bottom" Height="220"
                 IsVisible="{Binding LogPaneOpen}"
-                BorderThickness="0,1,0,0" BorderBrush="{StaticResource ZoneHairline}">
+                BorderThickness="0,1,0,0" BorderBrush="{StaticResource Brush.Hairline}">
             <DockPanel>
-                <Border DockPanel.Dock="Top" Padding="10,5" Background="{StaticResource ZonePanel}"
-                        BorderThickness="0,0,0,1" BorderBrush="{StaticResource ZoneHairline}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Copy" Padding="10,3" FontSize="11"
-                                Command="{Binding CopyLogCommand}"/>
-                        <Button Content="Clear" Padding="10,3" FontSize="11"
-                                Command="{Binding ClearLogCommand}"/>
-                        <Button Content="Open log file" Padding="10,3" FontSize="11"
-                                Command="{Binding OpenLogFileCommand}"/>
+                <Border DockPanel.Dock="Top" Padding="10,4" Background="{StaticResource Brush.Rail}"
+                        BorderThickness="0,0,0,1" BorderBrush="{StaticResource Brush.Hairline}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button Classes="small ghost" Command="{Binding CopyLogCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Classes="small" Data="{StaticResource Icon.Copy}"/>
+                                <TextBlock Text="Copy"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="small ghost" Command="{Binding ClearLogCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Classes="small" Data="{StaticResource Icon.Trash}"/>
+                                <TextBlock Text="Clear"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="small ghost" Command="{Binding OpenLogFileCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Classes="small" Data="{StaticResource Icon.ExternalLink}"/>
+                                <TextBlock Text="Open log file"/>
+                            </StackPanel>
+                        </Button>
                         <CheckBox Content="Follow" IsChecked="{Binding FollowLog}"
-                                  VerticalAlignment="Center" FontSize="11"/>
+                                  VerticalAlignment="Center" FontSize="12" Margin="8,0,0,0"/>
                     </StackPanel>
                 </Border>
                 <ListBox Name="LogList" Classes="log" ItemsSource="{Binding LogLines}"/>
@@ -54,17 +104,19 @@
         </Border>
 
         <!-- PDA rail -->
-        <Border DockPanel.Dock="Left" Width="212" Background="{StaticResource ZonePanel}"
-                BorderThickness="0,0,1,0" BorderBrush="{StaticResource ZoneHairline}">
+        <Border Name="Rail" DockPanel.Dock="Left" Background="{StaticResource Brush.Rail}"
+                BorderThickness="0,0,1,0" BorderBrush="{StaticResource Brush.Hairline}">
             <Grid RowDefinitions="Auto,*,Auto">
-                <StackPanel Grid.Row="0" Margin="18,22,18,18" Spacing="2">
+                <PathIcon Name="BrandMark" Grid.Row="0" Data="{StaticResource Icon.Radiation}"
+                          Classes="large" Foreground="{StaticResource Brush.Amber}" Margin="0,24,0,20"/>
+                <StackPanel Name="Brand" Grid.Row="0" Margin="20,22,18,18" Spacing="2">
                     <TextBlock Text="S.T.A.L.K.E.R." FontSize="11" LetterSpacing="4"
-                               Foreground="{StaticResource ZoneMuted}"/>
+                               Foreground="{StaticResource Brush.Muted}"/>
                     <TextBlock Text="G.A.M.M.A." FontSize="24" FontWeight="Bold"
-                               LetterSpacing="2" Foreground="{StaticResource ZoneAmber}"/>
-                    <TextBlock Text="ZONE DEPLOYMENT KIT" FontSize="9" LetterSpacing="3"
-                               Foreground="{StaticResource ZoneMuted}" Margin="0,6,0,0"/>
-                    <Rectangle Height="1" Fill="{StaticResource ZoneHairline}" Margin="0,14,0,0"/>
+                               LetterSpacing="2" Foreground="{StaticResource Brush.Amber}"/>
+                    <TextBlock Text="ZONE DEPLOYMENT KIT" FontSize="11" LetterSpacing="2"
+                               Foreground="{StaticResource Brush.Muted}" Margin="0,6,0,0"/>
+                    <Rectangle Height="1" Fill="{StaticResource Brush.Hairline}" Margin="0,14,0,0"/>
                 </StackPanel>
 
                 <ListBox Grid.Row="1" Classes="nav" ItemsSource="{Binding NavItems}"
@@ -72,9 +124,9 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:NavItem">
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <PathIcon Classes="nav-icon" Data="{Binding Geometry}" Width="16" Height="16"
+                                <PathIcon Classes="nav-icon" Data="{Binding Geometry}"
                                           VerticalAlignment="Center"/>
-                                <StackPanel VerticalAlignment="Center" Spacing="1">
+                                <StackPanel Classes="nav-text" VerticalAlignment="Center" Spacing="1">
                                     <TextBlock Classes="nav-label" Text="{Binding Name}"/>
                                     <TextBlock Classes="nav-hint" Text="{Binding Hint}"
                                                IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -84,21 +136,23 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Grid.Row="2" Margin="18,0,18,16" FontSize="10"
-                           Foreground="{StaticResource ZoneMuted}"
-                           Text="GPL-3.0 · engine by FaithBeam"/>
+                <StackPanel Name="RailFooter" Grid.Row="2" Margin="20,12,18,16" Spacing="2">
+                    <TextBlock Classes="caption muted" Text="Engine by FaithBeam"/>
+                    <TextBlock Classes="caption muted" Text="GPL-3.0"/>
+                </StackPanel>
             </Grid>
         </Border>
 
         <!-- Page content -->
-        <DockPanel Margin="26,22">
-            <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,14"
-                    IsVisible="{Binding IsPageLocked}" BorderBrush="{StaticResource ZoneAmber}">
-                <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="This page is locked while an install or update is running, so changes can't clash with it. You can watch progress on the Install page or press Cancel at the bottom."/>
-            </Border>
-            <ContentControl Content="{Binding SelectedNavItem.Page}"
-                            IsEnabled="{Binding !IsPageLocked}"/>
-        </DockPanel>
+        <Border Background="{StaticResource Brush.BgGlow}">
+            <DockPanel Name="Page">
+                <c:Callout DockPanel.Dock="Top" Severity="Warning" Margin="0,0,0,16"
+                           Icon="{StaticResource Icon.Lock}"
+                           IsVisible="{Binding IsPageLocked}"
+                           Message="Locked while an install or update runs, so changes can't clash with it. Watch progress on Install, or press Cancel at the bottom."/>
+                <ContentControl Content="{Binding SelectedNavItem.Page}"
+                                IsEnabled="{Binding !IsPageLocked}"/>
+            </DockPanel>
+        </Border>
     </DockPanel>
 </Window>

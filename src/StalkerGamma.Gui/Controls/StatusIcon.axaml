@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <ControlTheme x:Key="{x:Type c:StatusIcon}" TargetType="c:StatusIcon">
+        <Setter Property="Width" Value="{StaticResource IconSize.Inline}" />
+        <Setter Property="Height" Value="{StaticResource IconSize.Inline}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <PathIcon x:Name="PART_Glyph" Width="NaN" Height="NaN"
+                          Data="{StaticResource Icon.Circle}"
+                          Foreground="{StaticResource Brush.Subtle}" />
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:running /template/ PathIcon#PART_Glyph">
+            <Setter Property="Data" Value="{StaticResource Icon.Spinner}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="^:ok /template/ PathIcon#PART_Glyph">
+            <Setter Property="Data" Value="{StaticResource Icon.Check}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+        </Style>
+        <Style Selector="^:failed /template/ PathIcon#PART_Glyph">
+            <Setter Property="Data" Value="{StaticResource Icon.Close}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+        </Style>
+        <Style Selector="^:skipped /template/ PathIcon#PART_Glyph">
+            <Setter Property="Data" Value="{StaticResource Icon.Minus}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+        </Style>
+        <Style Selector="^:warning /template/ PathIcon#PART_Glyph">
+            <Setter Property="Data" Value="{StaticResource Icon.Warning}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

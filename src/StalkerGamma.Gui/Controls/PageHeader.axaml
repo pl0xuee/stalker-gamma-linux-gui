@@ -1,0 +1,26 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <ControlTheme x:Key="{x:Type c:PageHeader}" TargetType="c:PageHeader">
+        <Setter Property="Margin" Value="{StaticResource Gap.Section}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="eyebrow" Text="{TemplateBinding Eyebrow}"
+                                   IsVisible="{TemplateBinding Eyebrow, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Classes="display" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="small muted" Text="{TemplateBinding Description}"
+                                   TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left"
+                                   IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <ContentPresenter Margin="0,8,0,0" Content="{TemplateBinding Meta}"
+                                          IsVisible="{TemplateBinding Meta, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                    <ContentPresenter Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Actions}"
+                                      IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>
