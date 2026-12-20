@@ -231,20 +231,21 @@
                     <c:ModProgressGrid Title="Activity" Height="360" ItemsSource="{Binding ModRows}" />
                 </Panel>
 
-                <Expander IsExpanded="{Binding AdvancedExpanded}">
-                    <Expander.Header>
-                        <Grid ColumnDefinitions="Auto,Auto,*">
-                            <PathIcon Data="{StaticResource Icon.Settings}" Margin="0,0,8,0" />
-                            <TextBlock Grid.Column="1" Text="Advanced" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Classes="caption muted" Margin="16,0,0,0"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"
-                                       Text="{Binding AdvancedSummary}" />
-                        </Grid>
-                    </Expander.Header>
+                <!-- One card holds the header and what it opens, like the ultrawide card on Mods -->
+                <Border Classes="card" Padding="16,6">
+                    <Expander Classes="flat" IsExpanded="{Binding AdvancedExpanded}">
+                        <Expander.Header>
+                            <Grid ColumnDefinitions="Auto,Auto,*">
+                                <PathIcon Data="{StaticResource Icon.Settings}" Margin="0,0,8,0" />
+                                <TextBlock Grid.Column="1" Text="Advanced" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Classes="caption muted" Margin="16,0,0,0"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Text="{Binding AdvancedSummary}" />
+                            </Grid>
+                        </Expander.Header>
 
-                    <Border Classes="card">
-                        <StackPanel Spacing="{StaticResource Space.16}">
+                        <StackPanel Margin="0,0,0,10" Spacing="{StaticResource Space.16}">
 
                             <StackPanel Spacing="{StaticResource Space.8}">
                                 <TextBlock Classes="eyebrow" Text="INSTALL SOURCE" />
@@ -391,8 +392,8 @@
                                 </Button>
                             </WrapPanel>
                         </StackPanel>
-                    </Border>
-                </Expander>
+                    </Expander>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
