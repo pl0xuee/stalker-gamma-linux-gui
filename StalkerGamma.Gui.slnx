@@ -5,4 +5,7 @@
     <Project Path="src/Stalker.Gamma/Stalker.Gamma.csproj" />
     <Project Path="src/StalkerGamma.Gui/StalkerGamma.Gui.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StalkerGamma.Gui.Tests/StalkerGamma.Gui.Tests.csproj" />
+  </Folder>
 </Solution>
