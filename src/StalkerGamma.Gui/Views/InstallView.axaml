@@ -1,173 +1,398 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
-             xmlns:s="using:StalkerGamma.Gui.Services"
              xmlns:c="using:StalkerGamma.Gui.Controls"
              x:Class="StalkerGamma.Gui.Views.InstallView"
              x:DataType="vm:InstallViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
-        <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,14">
-            <TextBlock Classes="eyebrow" Text="DEPLOYMENT"/>
-            <TextBlock Classes="display" Text="Install"/>
-        </StackPanel>
+    <DockPanel>
+        <c:PageHeader DockPanel.Dock="Top"
+                      Eyebrow="DEPLOYMENT"
+                      Title="Install"
+                      Description="Download and install Anomaly and every GAMMA mod, then add it to Steam." />
 
-        <!-- No profile yet: one-click makes one, but say so rather than showing bare placeholders -->
-        <c:Callout Grid.Row="1" Severity="Info" Margin="0,0,0,14"
-                   IsVisible="{Binding !HasActiveProfile}"
-                   Message="No active profile yet. One-click install creates one at ~/Games/GAMMA, or set your own directories on the Settings page first."/>
+        <ScrollViewer Padding="0,0,16,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel MaxWidth="1280" HorizontalAlignment="Stretch" Spacing="{StaticResource Space.16}">
 
-        <!-- A failed install leaves resume.txt behind -->
-        <c:Callout Grid.Row="2" Severity="Warning" Margin="0,0,0,14"
-                   IsVisible="{Binding HasResume}"
-                   Title="Unfinished install found" Message="{Binding ResumeText}">
-            <c:Callout.Actions>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Discard" Classes="danger" Command="{Binding DiscardResumeCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}"/>
-                    <Button Content="Resume" Classes="accent" Command="{Binding ResumeInstallCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}"/>
+                <!-- The last run's result, or why a run couldn't start -->
+                <StackPanel Spacing="{StaticResource Space.8}" IsVisible="{Binding ShowOutcomeCallout}">
+                    <c:Callout Severity="{Binding Outcome.Severity, FallbackValue=Info}"
+                               Title="{Binding Outcome.Title}"
+                               Message="{Binding Outcome.Message}"
+                               IsDismissible="True"
+                               DismissCommand="{Binding DismissOutcomeCommand}">
+                        <c:Callout.Actions>
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                <Button Content="Fix in Settings"
+                                        Command="{Binding FixInSettingsCommand}"
+                                        IsVisible="{Binding ShowFixInSettings}" />
+                                <Button Content="Finish on the Steam page"
+                                        Command="{Binding FinishOnSteamCommand}"
+                                        IsVisible="{Binding ShowFinishOnSteam}" />
+                                <Button Classes="ghost"
+                                        Command="{Binding ToggleDetailsCommand}"
+                                        IsVisible="{Binding HasOutcomeDetail}">
+                                    <Panel>
+                                        <TextBlock Text="Show details" IsVisible="{Binding !DetailsVisible}" />
+                                        <TextBlock Text="Hide details" IsVisible="{Binding DetailsVisible}" />
+                                    </Panel>
+                                </Button>
+                            </StackPanel>
+                        </c:Callout.Actions>
+                    </c:Callout>
+                    <Border Classes="inset">
+                        <Border.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="DetailsVisible" />
+                                <Binding Path="HasOutcomeDetail" />
+                            </MultiBinding>
+                        </Border.IsVisible>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="ghost small" VerticalAlignment="Top"
+                                    Margin="8,0,0,0"
+                                    Command="{Binding CopyDetailsCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                    <PathIcon Classes="small" Data="{StaticResource Icon.Copy}" />
+                                    <TextBlock Text="Copy details" />
+                                </StackPanel>
+                            </Button>
+                            <ScrollViewer MaxHeight="200">
+                                <SelectableTextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding OutcomeDetail}" />
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
-            </c:Callout.Actions>
-        </c:Callout>
 
-        <!-- Hero: one-click -->
-        <c:HeroCard Grid.Row="3" Margin="0,0,0,14">
-                <StackPanel Spacing="10">
-                    <WrapPanel>
-                        <Button Classes="accent large" Command="{Binding OneClickInstallCommand}"
-                                IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,16,0">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <PathIcon Data="{StaticResource Icon.Download}"/>
-                                <TextBlock Text="One-click install"/>
+                <!-- (a) Nothing installed yet -->
+                <c:HeroCard IsVisible="{Binding IsFresh}">
+                    <StackPanel Spacing="{StaticResource Space.16}">
+                        <StackPanel Spacing="{StaticResource Space.8}">
+                            <TextBlock Classes="eyebrow" Text="ONE-CLICK INSTALL" />
+                            <TextBlock Classes="title" Text="Install S.T.A.L.K.E.R. G.A.M.M.A." TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <WrapPanel ItemSpacing="{StaticResource Space.8}" LineSpacing="{StaticResource Space.8}">
+                            <Border Classes="chip">
+                                <TextBlock Classes="mono" Text="{Binding SizeChipText}" />
+                            </Border>
+                            <Border Classes="chip">
+                                <TextBlock Classes="mono" Text="about 1–3 h" />
+                            </Border>
+                            <Border Classes="chip" IsVisible="{Binding SetupSteamAfter}">
+                                <TextBlock Classes="mono" Text="Adds to Steam (Proton)" />
+                            </Border>
+                            <Border Classes="chip"
+                                    Classes.success="{Binding FreeSpaceOk}"
+                                    Classes.danger="{Binding FreeSpaceShort}"
+                                    IsVisible="{Binding HasFreeSpace}">
+                                <TextBlock Classes="mono" Text="{Binding FreeSpaceText}" />
+                            </Border>
+                        </WrapPanel>
+
+                        <!-- Where it goes: a folder to pick before there's a profile, the profile's folders after -->
+                        <StackPanel Spacing="{StaticResource Space.8}" IsVisible="{Binding HasNoProfile}">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <TextBlock Classes="body" VerticalAlignment="Center" Margin="0,0,12,0" Text="Install to" />
+                                <Border Grid.Column="1" Classes="inset" VerticalAlignment="Center">
+                                    <TextBlock Classes="mono" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding InstallRootDisplay}"
+                                               ToolTip.Tip="{Binding InstallRoot}" />
+                                </Border>
+                                <Button Grid.Column="2" Margin="8,0,0,0"
+                                        Command="{Binding ChangeLocationCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                        <PathIcon Data="{StaticResource Icon.FolderOpen}" />
+                                        <TextBlock Text="Change…" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                       Text="Starting creates a profile with three folders there: anomaly, gamma and cache." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasProfile}">
+                            <TextBlock Classes="body" VerticalAlignment="Center" Margin="0,0,12,0" Text="Install to" />
+                            <Border Grid.Column="1" Classes="inset" VerticalAlignment="Center">
+                                <TextBlock Classes="mono" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding GammaPathDisplay}"
+                                           ToolTip.Tip="{Binding GammaPath}" />
+                            </Border>
+                            <Button Grid.Column="2" Classes="ghost" Margin="8,0,0,0"
+                                    Content="Change in Settings"
+                                    Command="{Binding OpenFolderSettingsCommand}" />
+                        </Grid>
+
+                        <c:Callout Severity="Warning" Title="Windows drive" Message="{Binding LocationWarning}"
+                                   IsVisible="{Binding HasLocationWarning}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}" IsVisible="{Binding IsPreparing}">
+                            <c:StatusIcon State="Running" VerticalAlignment="Center" />
+                            <TextBlock Classes="body" VerticalAlignment="Center" Text="{Binding PreparingText}" />
+                            <Button Classes="small" Content="Cancel" Command="{Binding CancelPreparingCommand}" />
+                        </StackPanel>
+
+                        <Button Classes="accent large" HorizontalAlignment="Left"
+                                Command="{Binding InstallCommand}"
+                                ToolTip.Tip="{Binding StartBlockedReason}"
+                                ToolTip.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                <PathIcon Data="{StaticResource Icon.Download}" />
+                                <TextBlock Text="Install GAMMA" />
                             </StackPanel>
                         </Button>
-                        <StackPanel VerticalAlignment="Center" Spacing="2">
-                            <CheckBox Content="Set up Steam afterwards (Steam restarts)"
-                                      IsChecked="{Binding SetupSteamAfter}"
-                                      ToolTip.Tip="When the download finishes, add GAMMA to your Steam library with Proton so you can press Play there. Steam is closed and reopened once."/>
-                            <CheckBox Content="Keep going if my connection drops"
-                                      IsChecked="{Binding AutoRetryNetworkErrors}"
-                                      ToolTip.Tip="If the internet drops (Wi-Fi blip, VPN server switch), wait and pick up where it left off instead of stopping. Tries up to 3 times."/>
+
+                        <StackPanel Spacing="{StaticResource Space.8}">
+                            <CheckBox Content="Add to Steam when done (Steam restarts)" IsChecked="{Binding SetupSteamAfter}"
+                                      ToolTip.Tip="Adds GAMMA to your Steam library with Proton and its Windows prerequisites, so you can start it from Steam." />
+                            <CheckBox Content="Keep going if my connection drops" IsChecked="{Binding AutoRetry}"
+                                      ToolTip.Tip="After a network error, waits and carries on from where it stopped, up to three times." />
+                            <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                       Text="You can stop at any time. Resume picks up where it left off, and finished downloads are kept." />
                         </StackPanel>
-                    </WrapPanel>
-                    <TextBlock Classes="small muted" TextWrapping="Wrap"
-                               Text="New here? This is the only button you need. It downloads and installs Anomaly plus all GAMMA mods (~40 GB, can take an hour or more), then adds GAMMA to Steam. When it says All done, press Play in Steam."/>
-                    <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                               Text="If it gets interrupted, come back here and press Resume. Nothing already downloaded is lost."/>
-                </StackPanel>
-        </c:HeroCard>
+                    </StackPanel>
+                </c:HeroCard>
 
-        <!-- Target paths + options: collapsed so first-timers only see the one-click path -->
-        <Expander Grid.Row="4" Margin="0,0,0,14" HorizontalAlignment="Stretch"
-                  Header="Install location, advanced options and tools">
-        <StackPanel Spacing="14">
-        <Border Classes="card">
-            <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Classes="eyebrow" Text="TARGET" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Classes="small" Command="{Binding OpenGammaFolderCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Classes="small" Data="{StaticResource Icon.FolderOpen}"/>
-                            <TextBlock Text="Open GAMMA folder"/>
+                <!-- (b) An install stopped part way -->
+                <c:HeroCard IsVisible="{Binding IsResume}">
+                    <StackPanel Spacing="{StaticResource Space.16}">
+                        <StackPanel Spacing="{StaticResource Space.8}">
+                            <TextBlock Classes="eyebrow" Text="UNFINISHED INSTALL" />
+                            <TextBlock Classes="title" Text="Pick up where you left off" TextWrapping="Wrap" />
+                            <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                       Text="Resume skips everything that already finished and uses the options the install started with." />
                         </StackPanel>
-                    </Button>
-                </Grid>
-                <StackPanel Spacing="2">
-                    <TextBlock Classes="mono muted" Text="{Binding AnomalyPath, StringFormat='Anomaly  {0}'}"
-                               TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Classes="mono muted" Text="{Binding GammaPath,   StringFormat='GAMMA    {0}'}"
-                               TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Classes="mono muted" Text="{Binding CachePath,   StringFormat='Cache    {0}'}"
-                               TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-                <TextBlock Classes="caption muted"
-                           Text="Paths come from the active profile — change them on the Settings page."/>
-                <WrapPanel>
-                    <CheckBox Content="Minimal (delete cache after extract)" IsChecked="{Binding Minimal}" Margin="0,0,18,0"
-                              ToolTip.Tip="Saves disk space by deleting downloaded archives once they're installed. Future updates will have to download them again."/>
-                    <CheckBox Content="Offline (from cache)" IsChecked="{Binding Offline}" Margin="0,0,18,0"
-                              ToolTip.Tip="Install from archives already in your cache folder, without downloading. Needs local copies of the mod list files."/>
-                    <CheckBox Content="Skip GitHub downloads" IsChecked="{Binding SkipGithubDownloads}" Margin="0,0,18,0"
-                              ToolTip.Tip="Don't re-download the GAMMA repositories from GitHub; use the copies already in the cache."/>
-                    <CheckBox Content="Skip extract on hash match" IsChecked="{Binding SkipExtractOnHashMatch}" Margin="0,0,18,0"
-                              ToolTip.Tip="Faster reinstalls: don't re-extract a mod whose archive hasn't changed."/>
-                    <CheckBox Content="Preserve user.ltx" IsChecked="{Binding PreserveUserSettings}" Margin="0,0,18,0"
-                              ToolTip.Tip="Keep your game settings (graphics, keybinds) when reinstalling."/>
-                    <CheckBox Content="Preserve MCM settings" IsChecked="{Binding PreserveMcmSettings}" Margin="0,0,18,0"
-                              ToolTip.Tip="Keep your in-game Mod Configuration Menu settings when reinstalling."/>
-                    <CheckBox Content="Anomaly mirror (experimental, faster)" IsChecked="{Binding UseAnomalyMirror}"
-                              ToolTip.Tip="Download a repacked Anomaly archive from files.faith-beam.com first, falling back to ModDB if it fails."/>
-                </WrapPanel>
-                <StackPanel Spacing="6" IsVisible="{Binding Offline}">
-                    <TextBlock Classes="caption muted"
-                               Text="Offline install needs local copies of both list files:"/>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Grid.Column="0" Text="{Binding ModPackMakerPath}"
-                                 PlaceholderText="Path to modpack_maker_list.txt"/>
-                        <Button Grid.Column="1" Content="Browse…" Margin="6,0,0,0"
-                                Command="{Binding BrowseOfflineListCommand}" CommandParameter="ModPackMaker"/>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Grid.Column="0" Text="{Binding ModListPath}"
-                                 PlaceholderText="Path to modlist.txt"/>
-                        <Button Grid.Column="1" Content="Browse…" Margin="6,0,0,0"
-                                Command="{Binding BrowseOfflineListCommand}" CommandParameter="ModList"/>
-                    </Grid>
-                </StackPanel>
+                        <Border Classes="inset" HorizontalAlignment="Left">
+                            <TextBlock Classes="mono" TextWrapping="Wrap" Text="{Binding ResumeDescription}" />
+                        </Border>
+
+                        <c:Callout Severity="Warning" Title="Windows drive" Message="{Binding LocationWarning}"
+                                   IsVisible="{Binding HasLocationWarning}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}" IsVisible="{Binding IsPreparing}">
+                            <c:StatusIcon State="Running" VerticalAlignment="Center" />
+                            <TextBlock Classes="body" VerticalAlignment="Center" Text="{Binding PreparingText}" />
+                            <Button Classes="small" Content="Cancel" Command="{Binding CancelPreparingCommand}" />
+                        </StackPanel>
+
+                        <WrapPanel ItemSpacing="{StaticResource Space.8}" LineSpacing="{StaticResource Space.8}">
+                            <Button Classes="accent large"
+                                    Command="{Binding ResumeCommand}"
+                                    ToolTip.Tip="{Binding StartBlockedReason}"
+                                    ToolTip.ShowOnDisabled="True">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                    <PathIcon Data="{StaticResource Icon.Play}" />
+                                    <TextBlock Text="Resume" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="danger large"
+                                    Content="Discard and start over"
+                                    Command="{Binding DiscardAndStartOverCommand}"
+                                    ToolTip.Tip="{Binding StartBlockedReason}"
+                                    ToolTip.ShowOnDisabled="True" />
+                        </WrapPanel>
+                    </StackPanel>
+                </c:HeroCard>
+
+                <!-- (c) Running -->
+                <c:HeroCard IsVisible="{Binding IsRunning}">
+                    <c:ProgressPanel Eyebrow="DEPLOYING"
+                                     Stage="{Binding Progress.Stage}"
+                                     Fraction="{Binding Progress.OverallFraction}"
+                                     Completed="{Binding Progress.Completed}"
+                                     Total="{Binding Progress.Total}"
+                                     ItemsLabel="mods"
+                                     BytesDone="{Binding Progress.BytesDone}"
+                                     BytesTotal="{Binding Progress.BytesTotal}"
+                                     BytesPerSecond="{Binding Progress.BytesPerSecond}"
+                                     Remaining="{Binding Progress.Eta}"
+                                     CurrentItem="{Binding Progress.CurrentItem}"
+                                     CancelCommand="{Binding CancelRunCommand}" />
+                </c:HeroCard>
+
+                <!-- (d) Installed -->
+                <c:Callout Severity="Success"
+                           Title="{Binding InstalledTitle}"
+                           Message="{Binding InstalledMessage}"
+                           IsVisible="{Binding ShowInstalledCallout}">
+                    <c:Callout.Actions>
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                            <Button Classes="accent" Command="{Binding GoToPlayCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                    <PathIcon Data="{StaticResource Icon.Play}" />
+                                    <TextBlock Text="Go to Play" />
+                                </StackPanel>
+                            </Button>
+                            <Button Content="Check for updates" Command="{Binding CheckForUpdatesCommand}" />
+                        </StackPanel>
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <!-- Per-mod progress of the install that's running or just ended; hidden when empty -->
+                <Panel IsVisible="{Binding ShowActivity}">
+                    <c:ModProgressGrid Title="Activity" Height="360" ItemsSource="{Binding ModRows}" />
+                </Panel>
+
+                <Expander IsExpanded="{Binding AdvancedExpanded}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="Auto,Auto,*">
+                            <PathIcon Data="{StaticResource Icon.Settings}" Margin="0,0,8,0" />
+                            <TextBlock Grid.Column="1" Text="Advanced" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="caption muted" Margin="16,0,0,0"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding AdvancedSummary}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="{StaticResource Space.16}">
+
+                            <StackPanel Spacing="{StaticResource Space.8}">
+                                <TextBlock Classes="eyebrow" Text="INSTALL SOURCE" />
+                                <RadioButton GroupName="InstallSource" IsChecked="{Binding IsOnlineSource}"
+                                             Content="Download (archives already in the cache are reused)" />
+                                <RadioButton GroupName="InstallSource" IsChecked="{Binding IsArchiveSource}"
+                                             Content="Offline archive (.tar)" />
+                                <StackPanel Spacing="{StaticResource Space.8}" Margin="32,0,0,0" IsVisible="{Binding IsArchiveSource}">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Border Classes="inset" VerticalAlignment="Center">
+                                            <TextBlock Classes="mono" TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding ArchivePathDisplay}"
+                                                       ToolTip.Tip="{Binding ArchivePath}" />
+                                        </Border>
+                                        <Button Grid.Column="1" Margin="8,0,0,0" Content="Choose archive…"
+                                                Command="{Binding PickArchiveCommand}" />
+                                    </Grid>
+                                    <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                               Text="The archive's cache folder is unpacked into your cache, then GAMMA installs from it without a connection. Files already unpacked are skipped." />
+                                </StackPanel>
+                                <RadioButton GroupName="InstallSource" IsChecked="{Binding IsExistingCacheSource}"
+                                             Content="Existing cache (advanced)" />
+                                <Grid Margin="32,0,0,0" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto"
+                                      RowSpacing="{StaticResource Space.8}"
+                                      IsVisible="{Binding IsExistingCacheSource}">
+                                    <TextBlock Classes="caption muted" VerticalAlignment="Center" Margin="0,0,12,0"
+                                               Text="modpack_maker_list.txt" />
+                                    <Border Grid.Column="1" Classes="inset" VerticalAlignment="Center">
+                                        <TextBlock Classes="mono" TextTrimming="CharacterEllipsis"
+                                                   Text="{Binding ModPackMakerPathDisplay}"
+                                                   ToolTip.Tip="{Binding ModPackMakerPath}" />
+                                    </Border>
+                                    <Button Grid.Column="2" Margin="8,0,0,0" Content="Choose…"
+                                            Command="{Binding PickModPackMakerListCommand}" />
+                                    <TextBlock Grid.Row="1" Classes="caption muted" VerticalAlignment="Center" Margin="0,0,12,0"
+                                               Text="modlist.txt" />
+                                    <Border Grid.Row="1" Grid.Column="1" Classes="inset" VerticalAlignment="Center">
+                                        <TextBlock Classes="mono" TextTrimming="CharacterEllipsis"
+                                                   Text="{Binding ModListPathDisplay}"
+                                                   ToolTip.Tip="{Binding ModListPath}" />
+                                    </Border>
+                                    <Button Grid.Row="1" Grid.Column="2" Margin="8,0,0,0" Content="Choose…"
+                                            Command="{Binding PickModListCommand}" />
+                                    <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Classes="caption muted" TextWrapping="Wrap"
+                                               Text="Installs from the archives already in your cache folder, without downloading." />
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Classes="divider" />
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="{StaticResource Space.16}" RowSpacing="{StaticResource Space.16}">
+                                <StackPanel Spacing="{StaticResource Space.8}">
+                                    <TextBlock Classes="eyebrow" Text="DISK" />
+                                    <CheckBox Content="Minimal" IsChecked="{Binding Minimal}"
+                                              ToolTip.Tip="Delete each archive once it's extracted, so the cache stays small. Updates then download those mods again." />
+                                    <CheckBox Content="Skip extract on hash match" IsChecked="{Binding SkipExtractOnHashMatch}"
+                                              IsEnabled="{Binding SkipExtractAllowed}"
+                                              ToolTip.Tip="{Binding SkipExtractTip}"
+                                              ToolTip.ShowOnDisabled="True" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.8}">
+                                    <TextBlock Classes="eyebrow" Text="SOURCES" />
+                                    <CheckBox Content="Skip GitHub downloads" IsChecked="{Binding SkipGithubDownloads}"
+                                              ToolTip.Tip="Don't re-download mods hosted on GitHub if their archives are already in the cache (missing ones are still downloaded). Doesn't affect the GAMMA repositories." />
+                                    <CheckBox Content="Anomaly mirror (experimental)" IsChecked="{Binding UseAnomalyMirror}"
+                                              ToolTip.Tip="Download a repacked Anomaly that extracts faster, falling back to ModDB if the mirror fails." />
+                                    <CheckBox Content="GAMMA repo mirror (experimental, faster)" IsChecked="{Binding UseGitRepoMirror}"
+                                              ToolTip.Tip="Download the GAMMA repositories from a mirror instead of GitHub." />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Spacing="{StaticResource Space.8}">
+                                    <TextBlock Classes="eyebrow" Text="KEEP MY SETTINGS" />
+                                    <CheckBox Content="Preserve user.ltx" IsChecked="{Binding PreserveUserLtx}"
+                                              ToolTip.Tip="Keep your graphics, sound and key settings." />
+                                    <CheckBox Content="Preserve MCM" IsChecked="{Binding PreserveMcm}"
+                                              ToolTip.Tip="Keep your mod configuration menu settings." />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.8}">
+                                    <TextBlock Classes="eyebrow" Text="DOWNLOADS" />
+                                    <TextBlock Classes="caption muted" Text="Download threads for this run" />
+                                    <NumericUpDown Width="200" HorizontalAlignment="Left"
+                                                   Value="{Binding DownloadThreads}"
+                                                   Minimum="{Binding MinDownloadThreads}"
+                                                   Maximum="{Binding MaxDownloadThreads}"
+                                                   Increment="1" FormatString="0"
+                                                   PlaceholderText="Profile default"
+                                                   ToolTip.Tip="Leave empty to use the profile's setting." />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Classes="divider" />
+
+                            <StackPanel Spacing="{StaticResource Space.8}">
+                                <TextBlock Classes="eyebrow" Text="TARGET FOLDERS" />
+                                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="{StaticResource Space.4}">
+                                    <TextBlock Classes="caption muted" VerticalAlignment="Center" Margin="0,0,16,0" Text="Anomaly" />
+                                    <TextBlock Grid.Column="1" Classes="mono" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding AnomalyPathDisplay}" ToolTip.Tip="{Binding AnomalyPath}" />
+                                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Open the Anomaly folder"
+                                            AutomationProperties.Name="Open the Anomaly folder"
+                                            Command="{Binding RevealCommand}" CommandParameter="{Binding AnomalyPath}">
+                                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                                    </Button>
+                                    <TextBlock Grid.Row="1" Classes="caption muted" VerticalAlignment="Center" Margin="0,0,16,0" Text="GAMMA" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding GammaPathDisplay}" ToolTip.Tip="{Binding GammaPath}" />
+                                    <Button Grid.Row="1" Grid.Column="2" Classes="icon" ToolTip.Tip="Open the GAMMA folder"
+                                            AutomationProperties.Name="Open the GAMMA folder"
+                                            Command="{Binding RevealCommand}" CommandParameter="{Binding GammaPath}">
+                                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                                    </Button>
+                                    <TextBlock Grid.Row="2" Classes="caption muted" VerticalAlignment="Center" Margin="0,0,16,0" Text="Cache" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding CachePathDisplay}" ToolTip.Tip="{Binding CachePath}" />
+                                    <Button Grid.Row="2" Grid.Column="2" Classes="icon" ToolTip.Tip="Open the cache folder"
+                                            AutomationProperties.Name="Open the cache folder"
+                                            Command="{Binding RevealCommand}" CommandParameter="{Binding CachePath}">
+                                        <PathIcon Data="{StaticResource Icon.Folder}" />
+                                    </Button>
+                                </Grid>
+                                <TextBlock Classes="caption muted" TextWrapping="Wrap" IsVisible="{Binding HasNoProfile}"
+                                           Text="Folders that don't exist yet are created when the install starts." />
+                            </StackPanel>
+
+                            <Border Classes="divider" />
+
+                            <WrapPanel ItemSpacing="{StaticResource Space.8}" LineSpacing="{StaticResource Space.8}">
+                                <Button Command="{Binding InstallAnomalyOnlyCommand}"
+                                        ToolTip.Tip="{Binding AnomalyOnlyBlockedReason}"
+                                        ToolTip.ShowOnDisabled="True">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                        <PathIcon Data="{StaticResource Icon.Archive}" />
+                                        <TextBlock Text="Install Anomaly only" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding ReinstallCommand}"
+                                        IsVisible="{Binding IsInstalled}"
+                                        ToolTip.Tip="{Binding StartBlockedReason}"
+                                        ToolTip.ShowOnDisabled="True">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.8}">
+                                        <PathIcon Data="{StaticResource Icon.Refresh}" />
+                                        <TextBlock Text="Reinstall…" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Expander>
             </StackPanel>
-        </Border>
-
-        <Border Classes="card">
-            <StackPanel Spacing="8">
-                <TextBlock Classes="eyebrow" Text="TOOLS"/>
-                <WrapPanel>
-                    <Button Content="Full install (no Steam)" Command="{Binding FullInstallCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
-                            ToolTip.Tip="Download and install everything, but don't touch Steam. Use the Steam page afterwards."/>
-                    <Button Content="Anomaly only" Command="{Binding AnomalyInstallCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
-                            ToolTip.Tip="Install just the base game (Anomaly) without the GAMMA mods."/>
-                    <Button Content="Verify Anomaly" Command="{Binding CheckAnomalyCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
-                            ToolTip.Tip="Check the base game files for damage or missing files."/>
-                    <Button Content="Purge shader cache" Command="{Binding PurgeShaderCacheCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
-                            ToolTip.Tip="Fixes some graphics glitches after a driver or mod update. The game rebuilds shaders on next launch."/>
-                    <Button Content="Delete ReShade" Command="{Binding DeleteReshadeCommand}"
-                            IsEnabled="{Binding !Runner.IsBusy}" Margin="0,0,8,6"
-                            ToolTip.Tip="Remove ReShade's files from the game folder (a common cause of crashes under Proton)."/>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-        </StackPanel>
-        </Expander>
-
-        <TextBlock Grid.Row="5" Text="{Binding CheckResultText}" Classes="mono muted" TextWrapping="Wrap"
-                   Margin="0,0,0,14"
-                   IsVisible="{Binding CheckResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-
-        <Grid Grid.Row="6">
-            <DataGrid ItemsSource="{Binding ModRows}" IsReadOnly="True" MinHeight="100"
-                      AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="MOD" Binding="{Binding Name}" Width="*"/>
-                    <DataGridTextColumn Header="PHASE" Binding="{Binding Phase}" Width="100"/>
-                    <DataGridTemplateColumn Header="PROGRESS" Width="200">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate x:DataType="s:ModProgressRow">
-                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}"
-                                             IsIndeterminate="{Binding IsIndeterminate}"
-                                             Margin="12,0"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="DONE" Binding="{Binding Detail}" Width="100"/>
-                </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Margin="0,24,0,0" IsHitTestVisible="False" TextAlignment="Center"
-                       IsVisible="{Binding !ModRows.Count}"
-                       Text="Per-mod progress shows up here once an install starts."/>
-        </Grid>
-    </Grid>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>
