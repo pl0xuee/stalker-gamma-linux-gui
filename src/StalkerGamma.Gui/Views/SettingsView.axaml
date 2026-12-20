@@ -73,7 +73,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <ScrollViewer Grid.Row="2" Grid.Column="1" IsVisible="{Binding HasSelection}">
+        <ScrollViewer Grid.Row="2" Grid.Column="1" Padding="0,0,16,0" IsVisible="{Binding HasSelection}">
             <StackPanel Spacing="8">
                 <TextBlock Text="Profile name"/>
                 <TextBox Text="{Binding SelectedProfile.ProfileName}"/>
