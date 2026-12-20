@@ -9,7 +9,6 @@ using Stalker.Gamma.Factories;
 using Stalker.Gamma.GammaInstallerServices;
 using Stalker.Gamma.GammaInstallerServices.SpecialRepos;
 using Stalker.Gamma.Models;
-using Stalker.Gamma.ModOrganizer.DownloadModOrganizer;
 using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Utilities;
 
@@ -25,13 +24,17 @@ public sealed record OutdatedArchive(string Path, string Name, long SizeBytes, D
 /// </summary>
 public sealed class CachePruneService
 {
-    /// <summary>Archives the install needs that aren't addons, by part of their name.</summary>
-    public static readonly IReadOnlyList<string> KeptArchiveNames =
-    [
-        "Anomaly-1.5.3-Full.2.7z",
-        "Anomaly-1.5.3-Full.mt-mx5.7z",
-        $"ModOrganizer.{ModOrganizerRelease.Version}.7z",
-    ];
+    /// <summary>Anomaly's archives, which the install needs but no addon names, by part of their name.</summary>
+    public static readonly IReadOnlyList<string> KeptArchiveNames = ["Anomaly-1.5.3-Full.2.7z", "Anomaly-1.5.3-Full.mt-mx5.7z"];
+
+    /// <summary>
+    /// Archives the install itself needs: Anomaly's and Mod Organizer's. Mod Organizer's are kept
+    /// whatever their version; they're small, and deleting one the install still wants means
+    /// downloading it again.
+    /// </summary>
+    public static bool IsKept(string fileName) =>
+        KeptArchiveNames.Any(kept => fileName.Contains(kept, StringComparison.Ordinal))
+        || (fileName.StartsWith("ModOrganizer.", StringComparison.Ordinal) && fileName.EndsWith(".7z", StringComparison.OrdinalIgnoreCase));
 
     // Same as the engine: a Linux file system tells names apart by case.
     private static readonly StringComparer PathComparer = OperatingSystem.IsWindows()
@@ -93,7 +96,7 @@ public sealed class CachePruneService
         var used = group(records).Select(r => Path.GetFullPath(r.DownloadPath)).ToHashSet(PathComparer);
         return new DirectoryInfo(downloadsDir)
             .GetFiles()
-            .Where(f => KeptArchiveNames.All(kept => !f.Name.Contains(kept, StringComparison.Ordinal)))
+            .Where(f => !IsKept(f.Name))
             .Where(f => !f.Name.EndsWith(UpdateSpecialRepoRecord.AppliedCommitExtension, StringComparison.OrdinalIgnoreCase))
             .Where(f => !used.Contains(Path.GetFullPath(f.FullName)))
             .OrderBy(f => f.Name, StringComparer.Ordinal)
@@ -116,7 +119,7 @@ public sealed class CachePruneService
                 foreach (var archive in archives)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (KeptArchiveNames.Any(kept => archive.Name.Contains(kept, StringComparison.Ordinal)))
+                    if (IsKept(archive.Name))
                     {
                         continue;
                     }

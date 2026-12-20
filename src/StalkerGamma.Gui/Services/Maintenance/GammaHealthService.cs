@@ -128,9 +128,24 @@ public sealed class GammaHealthService
         }
     }
 
-    /// <summary>The same folder, whatever trailing backslashes either has.</summary>
-    public static bool SameGamePath(string? stored, string expected) =>
-        stored is not null && string.Equals(stored.TrimEnd('\\'), expected.TrimEnd('\\'), StringComparison.Ordinal);
+    /// <summary>
+    /// The same folder, whether its backslashes are doubled or not and whatever trailing ones
+    /// either has. Drive letters ignore case; the rest is a Linux path, which doesn't.
+    /// </summary>
+    public static bool SameGamePath(string? stored, string expected)
+    {
+        if (stored is null)
+        {
+            return false;
+        }
+        var a = Normalize(stored);
+        var b = Normalize(expected);
+        return a.Length == b.Length
+            && string.Equals(a[..Math.Min(2, a.Length)], b[..Math.Min(2, b.Length)], StringComparison.OrdinalIgnoreCase)
+            && string.Equals(a[Math.Min(2, a.Length)..], b[Math.Min(2, b.Length)..], StringComparison.Ordinal);
+
+        static string Normalize(string path) => path.Replace(@"\\", @"\").TrimEnd('\\');
+    }
 
     /// <summary>
     /// A stored game folder as the player knows it: Z:\\home\\me\\anomaly is /home/me/anomaly.
