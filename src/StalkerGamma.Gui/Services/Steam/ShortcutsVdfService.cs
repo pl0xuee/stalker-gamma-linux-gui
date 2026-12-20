@@ -11,6 +11,16 @@ public sealed record SteamShortcut(int SignedAppId, string AppName, string Exe, 
     public long UnsignedAppId => SignedAppId < 0 ? SignedAppId + 4294967296L : SignedAppId;
 }
 
+/// <summary>A shortcut as Steam stores it, with the quotes around Exe and StartDir removed.</summary>
+/// <param name="UnsignedAppId">The id compatdata folders and CompatToolMapping use.</param>
+public sealed record ShortcutEntry(
+    uint UnsignedAppId,
+    string AppName,
+    string Exe,
+    string StartDir,
+    string LaunchOptions
+);
+
 /// <summary>
 /// Reads/writes Steam's binary shortcuts.vdf (Jackify NativeSteamService port).
 /// AppIDs are random negative signed 32-bit ints; the unsigned form keys CompatToolMapping
@@ -35,6 +45,65 @@ public class ShortcutsVdfService
                 Str(e, "StartDir")
             ))
             .ToList();
+    }
+
+    /// <summary>Tag this app writes on the shortcuts it creates.</summary>
+    public const string OwnTag = "StalkerGammaGui";
+
+    /// <summary>
+    /// The Steam shortcut that launches the GAMMA install in <paramref name="gammaPath"/>, or null.
+    /// Prefers one this app tagged, then any pointing at its ModOrganizer.exe, then one named
+    /// <see cref="SteamIntegrationService.DefaultAppName"/>. Throws IOException when
+    /// shortcuts.vdf exists but can't be read.
+    /// </summary>
+    public ShortcutEntry? FindForGamma(SteamInstallation steam, string gammaPath)
+    {
+        var path = steam.ShortcutsVdfPath;
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+        var mo2 = NormalizeExe(Path.Join(gammaPath, "ModOrganizer.exe"));
+        var entries = Entries(BinaryVdf.Read(File.ReadAllBytes(path)))
+            .Select(e => (Raw: e, Exe: NormalizeExe(Str(e, "Exe"))))
+            .ToList();
+        var match =
+            entries.FirstOrDefault(e => HasOwnTag(e.Raw) && e.Exe == mo2).Raw
+            ?? entries.FirstOrDefault(e => e.Exe == mo2).Raw
+            ?? entries
+                .FirstOrDefault(e =>
+                    string.Equals(
+                        Str(e.Raw, "AppName"),
+                        SteamIntegrationService.DefaultAppName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                .Raw;
+        return match is null
+            ? null
+            : new ShortcutEntry(
+                match.TryGetValue("appid", out var id) && id is int signed ? unchecked((uint)signed) : 0,
+                Str(match, "AppName"),
+                Str(match, "Exe"),
+                Str(match, "StartDir"),
+                // Not unquoted: launch options can legitimately start or end with a quote.
+                match.TryGetValue("LaunchOptions", out var lo) && lo is string options ? options : ""
+            );
+    }
+
+    private static bool HasOwnTag(Dictionary<string, object> entry) =>
+        entry.TryGetValue("tags", out var t)
+        && t is Dictionary<string, object> tags
+        && tags.Values.OfType<string>().Contains(OwnTag, StringComparer.Ordinal);
+
+    private static string NormalizeExe(string exe)
+    {
+        var trimmed = exe.Trim().Trim('"');
+        if (!Path.IsPathFullyQualified(trimmed))
+        {
+            return trimmed;
+        }
+        return Path.GetFullPath(trimmed).TrimEnd('/');
     }
 
     /// <summary>
@@ -108,7 +177,7 @@ public class ShortcutsVdfService
                     ["FlatpakAppID"] = "",
                     ["tags"] = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["0"] = "StalkerGammaGui",
+                        ["0"] = OwnTag,
                     },
                 };
 

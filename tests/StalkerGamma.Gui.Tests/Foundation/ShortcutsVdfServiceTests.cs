@@ -130,4 +130,104 @@ public sealed class ShortcutsVdfServiceTests : IDisposable
 
         Assert.Equal(full[..^2], File.ReadAllBytes(_steam.ShortcutsVdfPath));
     }
+    private void WriteEntries(params Dictionary<string, object>[] entries)
+    {
+        Directory.CreateDirectory(_steam.UserConfigDir);
+        var map = new Dictionary<string, object>();
+        for (var i = 0; i < entries.Length; i++)
+        {
+            map[i.ToString(System.Globalization.CultureInfo.InvariantCulture)] = entries[i];
+        }
+        File.WriteAllBytes(
+            _steam.ShortcutsVdfPath,
+            BinaryVdf.Write(new Dictionary<string, object> { ["shortcuts"] = map })
+        );
+    }
+
+    private static Dictionary<string, object> Entry(int appId, string name, string exe, bool tagged = false)
+    {
+        var entry = new Dictionary<string, object>
+        {
+            ["appid"] = appId,
+            ["AppName"] = name,
+            ["Exe"] = $"\"{exe}\"",
+            ["StartDir"] = "\"/somewhere\"",
+            ["LaunchOptions"] = "\"quoted\" %command%",
+        };
+        if (tagged)
+        {
+            entry["tags"] = new Dictionary<string, object> { ["0"] = "StalkerGammaGui" };
+        }
+        return entry;
+    }
+
+    [Fact]
+    public void FindForGamma_WithoutShortcutsFile_IsNull()
+    {
+        Assert.Null(_service.FindForGamma(_steam, "/games/gamma"));
+    }
+
+    [Fact]
+    public void FindForGamma_PrefersTheTaggedShortcutForThisInstall()
+    {
+        WriteEntries(
+            Entry(-5, "STALKER GAMMA", "/elsewhere/ModOrganizer.exe"),
+            Entry(-6, "Untagged", "/games/gamma/ModOrganizer.exe"),
+            Entry(-7, "Mine", "/games/gamma/ModOrganizer.exe", tagged: true)
+        );
+
+        var found = _service.FindForGamma(_steam, "/games/gamma/");
+
+        Assert.NotNull(found);
+        Assert.Equal("Mine", found.AppName);
+        Assert.Equal(unchecked((uint)-7), found.UnsignedAppId);
+        Assert.Equal(4294967289u, found.UnsignedAppId);
+        Assert.Equal("/games/gamma/ModOrganizer.exe", found.Exe);
+        Assert.Equal("/somewhere", found.StartDir);
+        Assert.Equal("\"quoted\" %command%", found.LaunchOptions);
+    }
+
+    [Fact]
+    public void FindForGamma_ATagOnAnotherInstallDoesNotCount()
+    {
+        WriteEntries(
+            Entry(-5, "Other GAMMA", "/elsewhere/ModOrganizer.exe", tagged: true),
+            Entry(-6, "Hand made", "/games/gamma/./ModOrganizer.exe")
+        );
+
+        Assert.Equal("Hand made", _service.FindForGamma(_steam, "/games/gamma")?.AppName);
+    }
+
+    [Fact]
+    public void FindForGamma_FallsBackToTheDefaultName()
+    {
+        WriteEntries(
+            Entry(-5, "Some Game", "/games/other.exe"),
+            Entry(1234, "stalker gamma", "/moved/ModOrganizer.exe")
+        );
+
+        var found = _service.FindForGamma(_steam, "/games/gamma");
+
+        Assert.Equal("stalker gamma", found?.AppName);
+        Assert.Equal(1234u, found?.UnsignedAppId);
+    }
+
+    [Fact]
+    public void FindForGamma_NoMatch_IsNull()
+    {
+        WriteEntries(Entry(-5, "Some Game", "/games/other.exe"));
+
+        Assert.Null(_service.FindForGamma(_steam, "/games/gamma"));
+    }
+
+    [Fact]
+    public void FindForGamma_MatchesWhatUpsertWrote()
+    {
+        var created = Upsert(appName: "My GAMMA");
+
+        var found = _service.FindForGamma(_steam, "/games/gamma");
+
+        Assert.Equal((uint)created.UnsignedAppId, found?.UnsignedAppId);
+        Assert.Equal("My GAMMA", found?.AppName);
+    }
 }
