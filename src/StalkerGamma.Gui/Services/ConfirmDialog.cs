@@ -66,11 +66,12 @@ public static class ConfirmDialog
             done.TrySetResult(result);
         }
 
-        var row = new StackPanel
+        // Wraps so three long labels stay inside the card instead of running past its edge.
+        var row = new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right,
+            ItemSpacing = 8,
+            LineSpacing = 8,
+            ItemsAlignment = WrapPanelItemsAlignment.End,
         };
         for (var i = 0; i < buttons.Count; i++)
         {

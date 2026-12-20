@@ -635,7 +635,7 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
                 DiskPreflightService.DescribeShortfall(shortDisk),
                 [
                     "Continue anyway",
-                    existing is null ? "Pick another folder" : "Change folders in Settings",
+                    existing is null ? "Pick another folder" : "Change folders",
                     "Cancel",
                 ],
                 defaultIndex: 1
