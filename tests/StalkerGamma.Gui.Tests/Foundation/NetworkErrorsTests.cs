@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using LibCurlImpersonate;
+using Stalker.Gamma.Services;
 using StalkerGamma.Gui.Services;
 
 namespace StalkerGamma.Gui.Tests.Foundation;
@@ -9,6 +10,9 @@ public class NetworkErrorsTests
 {
     // NetworkErrors matches engine and Polly exceptions by type name only.
     private sealed class CloudflareChallengeException(string message) : Exception(message);
+
+    // Stands in for StopInstallException subclasses a later engine sync may add.
+    private sealed class FutureStopException() : StopInstallException("stop", new SocketException());
 
     private sealed class TimeoutRejectedException() : Exception("The operation didn't complete within the allowed timeout");
 
@@ -35,6 +39,20 @@ public class NetworkErrorsTests
         var e = new AggregateException(new SocketException(), new CloudflareChallengeException("challenge"));
 
         Assert.False(NetworkErrors.IsTransient(e));
+    }
+
+    [Fact]
+    public void DnsFailureReportedByTheEngine_IsNotRetried()
+    {
+        var dns = new CurlDnsException(new CurlException(6, "https://www.moddb.com", "Could not resolve host"));
+
+        Assert.False(NetworkErrors.IsTransient(new AggregateException(new IOException("download", dns))));
+    }
+
+    [Fact]
+    public void AnyStopInstallSubclass_IsNotRetried()
+    {
+        Assert.False(NetworkErrors.IsTransient(new IOException("download", new FutureStopException())));
     }
 
     [Theory]
