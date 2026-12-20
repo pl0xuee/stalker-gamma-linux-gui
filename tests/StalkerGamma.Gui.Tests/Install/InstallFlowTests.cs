@@ -127,6 +127,19 @@ public sealed class InstallFlowTests
     }
 
     [Fact]
+    public void Map_UnknownFailureOffersAPlainRetry()
+    {
+        var result = Failed(FailureKind.Unknown, "Something went wrong", "Archive ModOrganizer.7z not found", canResume: true);
+
+        var outcome = InstallFlow.Map(InstallAction.Gamma, InstallPhase.Install, result, canResume: true);
+
+        Assert.Equal(
+            "Archive ModOrganizer.7z not found. Press Resume to try again from where it stopped.",
+            outcome.Message
+        );
+    }
+
+    [Fact]
     public void Map_FailureWithoutAResumeFileDoesNotMentionResume()
     {
         var result = Failed(FailureKind.DiskFull, "The disk is full", "Free up space and start again.", canResume: true);

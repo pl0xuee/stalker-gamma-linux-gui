@@ -186,8 +186,12 @@ public static class InstallFlow
                 );
         }
 
+        // An unknown error's message is the raw error, not a fix to follow, so "Then" would mislead.
+        var resumeHint = friendly.Kind == FailureKind.Unknown
+            ? "Press Resume to try again from where it stopped."
+            : "Then press Resume to continue where it stopped.";
         var message = canResume && friendly.CanResume
-            ? $"{EndSentence(friendly.Message)} Then press Resume to continue where it stopped."
+            ? $"{EndSentence(friendly.Message)} {resumeHint}"
             : friendly.Message;
         return new(
             InstallOutcomeKind.Failed,
