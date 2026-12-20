@@ -116,6 +116,13 @@ public class DiagnosticsReportTests
     }
 
     [Fact]
+    public void Secrets_are_the_whole_value_and_each_long_cookie_value_longest_first() =>
+        Assert.Equal(
+            ["cf_clearance=abcdefgh123; __cf_bm=zyxwvuts; v=1", "abcdefgh123", "zyxwvuts"],
+            DiagnosticsReport.SecretsOf(" cf_clearance=abcdefgh123; __cf_bm=zyxwvuts; v=1 ", null, "  ")
+        );
+
+    [Fact]
     public async Task Log_tail_of_a_missing_file_is_empty() =>
         Assert.Empty(await DiagnosticsReport.ReadLogTailAsync("/nonexistent/gui.log"));
 }

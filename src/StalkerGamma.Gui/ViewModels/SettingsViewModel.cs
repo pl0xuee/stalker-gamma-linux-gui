@@ -77,9 +77,14 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     [ObservableProperty]
     public partial CliProfile? SelectedProfile { get; set; }
 
-    /// <summary>A copy of <see cref="SelectedProfile"/> that the form binds to.</summary>
+    /// <summary>
+    /// A copy of <see cref="_stored"/> that the form binds to. While the unsaved-changes question
+    /// is open the list already shows the next profile, so the copy keeps its own original.
+    /// </summary>
     [ObservableProperty]
     public partial CliProfile? Editor { get; private set; }
+
+    private CliProfile? _stored;
 
     [ObservableProperty]
     public partial bool IsDirty { get; private set; }
@@ -116,9 +121,9 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
 
     public string ReadOnlyCommand => ChownCommand(ConfigDirText(_settings.SettingsPath));
 
-    public bool IsSelectedActive => SelectedProfile?.Active == true;
+    public bool IsSelectedActive => _stored?.Active == true;
 
-    public bool CanMakeActive => SelectedProfile is { Active: false } && !IsWorking;
+    public bool CanMakeActive => _stored is { Active: false } && !IsWorking;
 
     /// <summary>Asks the view to scroll a card into view.</summary>
     public event Action<string>? SectionRequested;
@@ -166,8 +171,8 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     /// </summary>
     public void Reload()
     {
-        var keepEdits = IsDirty && SelectedProfile is { } edited && _settings.Settings.Profiles.Contains(edited);
-        var previous = SelectedProfile;
+        var keepEdits = IsDirty && _stored is { } edited && _settings.Settings.Profiles.Contains(edited);
+        var previous = keepEdits ? _stored : SelectedProfile;
         _switching = true;
         try
         {
@@ -192,20 +197,18 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
         OnPropertyChanged(nameof(IsReadOnly));
     }
 
-    partial void OnSelectedProfileChanged(CliProfile? oldValue, CliProfile? newValue)
+    partial void OnSelectedProfileChanged(CliProfile? value)
     {
-        OnPropertyChanged(nameof(IsSelectedActive));
-        OnPropertyChanged(nameof(CanMakeActive));
-        if (_switching || newValue is null || ReferenceEquals(oldValue, newValue))
+        if (_switching || value is null || ReferenceEquals(_stored, value))
         {
             return;
         }
-        if (!IsDirty || oldValue is null)
+        if (!IsDirty || _stored is null)
         {
-            LoadEditor(newValue);
+            LoadEditor(value);
             return;
         }
-        _ = SwitchWithChangesAsync(oldValue, newValue);
+        _ = SwitchWithChangesAsync(_stored, value);
     }
 
     private async Task SwitchWithChangesAsync(CliProfile from, CliProfile to)
@@ -243,7 +246,10 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
         {
             Editor.PropertyChanged -= OnEditorChanged;
         }
+        _stored = stored;
         Editor = stored?.Clone();
+        OnPropertyChanged(nameof(IsSelectedActive));
+        OnPropertyChanged(nameof(CanMakeActive));
         if (Editor is not null)
         {
             Editor.PropertyChanged += OnEditorChanged;
@@ -260,7 +266,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
 
     private void UpdateEditorState()
     {
-        if (Editor is not { } editor || SelectedProfile is not { } stored)
+        if (Editor is not { } editor || _stored is not { } stored)
         {
             IsDirty = false;
             NameError = null;
@@ -327,7 +333,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     [RelayCommand]
     private void Revert()
     {
-        if (SelectedProfile is { } stored && Editor is { } editor)
+        if (_stored is { } stored && Editor is { } editor)
         {
             editor.CopyFrom(stored);
             foreach (var folder in Folders)
@@ -359,7 +365,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     }
 
     private Task<bool> SaveEditorAsync() =>
-        SelectedProfile is { } stored ? SaveEditorAsync(stored) : Task.FromResult(false);
+        _stored is { } stored ? SaveEditorAsync(stored) : Task.FromResult(false);
 
     private async Task<bool> SaveEditorAsync(CliProfile stored)
     {
@@ -478,7 +484,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     [RelayCommand]
     private async Task DeleteProfileAsync()
     {
-        if (SelectedProfile is not { } doomed)
+        if (_stored is not { } doomed)
         {
             return;
         }
@@ -527,7 +533,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task MakeActiveAsync(CancellationToken ct)
     {
-        if (SelectedProfile is not { } target)
+        if (_stored is not { } target)
         {
             return;
         }
@@ -632,7 +638,7 @@ public partial class SettingsViewModel : ViewModelBase, IPageViewModel
 
     private async Task<UnsavedChoice> AskAboutChangesAsync()
     {
-        var name = SelectedProfile?.ProfileName ?? "this profile";
+        var name = _stored?.ProfileName ?? "this profile";
         var canSave = CanSave();
         string[] buttons = canSave ? ["Save", "Discard", "Cancel"] : ["Discard", "Cancel"];
         var answer = await _dialogs.ChooseAsync(
@@ -1184,7 +1190,10 @@ public sealed partial class NetworkSettingsViewModel : ObservableObject
     public partial string? ClearanceError { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClearanceWarnings))]
     public partial IReadOnlyList<string> ClearanceWarnings { get; private set; } = [];
+
+    public bool HasClearanceWarnings => ClearanceWarnings.Count > 0;
 
     [ObservableProperty]
     public partial string? ClearanceStatus { get; private set; }

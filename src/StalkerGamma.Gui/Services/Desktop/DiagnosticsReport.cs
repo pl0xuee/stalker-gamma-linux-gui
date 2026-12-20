@@ -74,6 +74,8 @@ public static class DiagnosticsReport
         return text.ToString();
     }
 
+    private const int MinSecretLength = 8;
+
     /// <summary>
     /// The strings to keep out of the report: each value as saved, and for a Cookie header
     /// each cookie's value, since a log line may hold either form.
@@ -95,8 +97,9 @@ public static class DiagnosticsReport
                 secrets.Add(equals < 0 ? part : part[(equals + 1)..]);
             }
         }
-        // Longest first, so a whole header is replaced before the values inside it.
-        return secrets.Distinct().OrderByDescending(s => s.Length).ToList();
+        // Short values like "1" in "__cf_bm=x; v=1" would blank out unrelated text; real tokens
+        // are long. Longest first, so a whole header is replaced before the values inside it.
+        return secrets.Where(s => s.Length >= MinSecretLength).Distinct().OrderByDescending(s => s.Length).ToList();
     }
 
     /// <summary>PRETTY_NAME from /etc/os-release, e.g. "SteamOS"; null when it has none.</summary>

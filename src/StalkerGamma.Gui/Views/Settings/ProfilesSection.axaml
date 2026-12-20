@@ -9,7 +9,7 @@
              x:DataType="vm:SettingsViewModel">
     <!-- Below 1000px the profile list gives its width to the form and becomes a picker above it. -->
     <UserControl.Styles>
-        <Style Selector="DockPanel#ListPane">
+        <Style Selector="StackPanel#ListPane">
             <Setter Property="IsVisible" Value="True"/>
         </Style>
         <Style Selector="Grid#NarrowPicker">
@@ -19,7 +19,7 @@
             <Setter Property="Margin" Value="24,0,0,0"/>
         </Style>
         <ContainerQuery Name="Shell" Query="max-width:999">
-            <Style Selector="DockPanel#ListPane">
+            <Style Selector="StackPanel#ListPane">
                 <Setter Property="IsVisible" Value="False"/>
             </Style>
             <Style Selector="Grid#NarrowPicker">
@@ -77,16 +77,8 @@
 
             <DockPanel IsVisible="{Binding HasProfiles}">
                 <!-- Master: the saved profiles -->
-                <DockPanel Name="ListPane" DockPanel.Dock="Left" Width="220">
-                    <Button DockPanel.Dock="Bottom" Classes="ghost small" Margin="0,8,0,0"
-                            HorizontalAlignment="Left" Command="{Binding NewProfileCommand}"
-                            IsEnabled="{Binding !IsWorking}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Classes="small" Data="{StaticResource Icon.Plus}"/>
-                            <TextBlock Text="New profile"/>
-                        </StackPanel>
-                    </Button>
-                    <ListBox Name="ProfileList" VerticalAlignment="Top"
+                <StackPanel Name="ListPane" DockPanel.Dock="Left" Width="220" Spacing="8">
+                    <ListBox Name="ProfileList"
                              ItemsSource="{Binding Profiles}"
                              SelectedItem="{Binding SelectedProfile}"
                              IsEnabled="{Binding !IsWorking}">
@@ -109,7 +101,14 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                </DockPanel>
+                    <Button Classes="ghost small" HorizontalAlignment="Left"
+                            Command="{Binding NewProfileCommand}" IsEnabled="{Binding !IsWorking}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Classes="small" Data="{StaticResource Icon.Plus}"/>
+                            <TextBlock Text="New profile"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
 
                 <!-- Detail: the form, bound to a copy of the selected profile -->
                 <StackPanel Name="EditorPane" Spacing="16">

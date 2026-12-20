@@ -46,8 +46,7 @@
                 </Grid>
                 <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding ServerError}"
                            IsVisible="{Binding ServerError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <DockPanel
-                            IsVisible="{Binding ServerStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <DockPanel IsVisible="{Binding ServerStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <PathIcon Classes="small success" Data="{StaticResource Icon.Check}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
                     <TextBlock Classes="caption success" Text="{Binding ServerStatus}" TextWrapping="Wrap"/>
                 </DockPanel>
@@ -129,7 +128,8 @@
 
                 <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding ClearanceError}"
                            IsVisible="{Binding ClearanceError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <ItemsControl ItemsSource="{Binding ClearanceWarnings}">
+                <ItemsControl ItemsSource="{Binding ClearanceWarnings}"
+                              IsVisible="{Binding HasClearanceWarnings}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                             <DockPanel Margin="0,0,0,4">
@@ -139,13 +139,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <DockPanel
-                            IsVisible="{Binding ClearanceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <DockPanel IsVisible="{Binding ClearanceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <PathIcon Classes="small success" Data="{StaticResource Icon.Check}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
                     <TextBlock Classes="caption success" Text="{Binding ClearanceStatus}" TextWrapping="Wrap"/>
                 </DockPanel>
-                <DockPanel
-                            IsVisible="{Binding EnvironmentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <DockPanel IsVisible="{Binding EnvironmentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <PathIcon Classes="small info" Data="{StaticResource Icon.Info}" DockPanel.Dock="Left" Margin="0,2,6,0" VerticalAlignment="Top"/>
                     <TextBlock Classes="caption info" Text="{Binding EnvironmentNote}" TextWrapping="Wrap"/>
                 </DockPanel>
