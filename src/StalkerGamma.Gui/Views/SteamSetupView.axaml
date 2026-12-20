@@ -101,7 +101,7 @@
                     <c:Callout Severity="Warning" IsVisible="{Binding HasWarnings}"
                                Title="One thing needs a look" Message="{Binding WarningsText}"/>
                     <c:Callout Severity="Warning" IsVisible="{Binding HasBlockers}"
-                               Title="Steam setup can't run right now" Message="{Binding BlockersText}"/>
+                               Title="{Binding BlockersTitle}" Message="{Binding BlockersText}"/>
 
                     <!-- What Steam has now, and the actions -->
                     <c:HeroCard>

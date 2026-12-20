@@ -434,6 +434,9 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     [ObservableProperty]
     public partial string BlockersText { get; private set; } = "";
 
+    [ObservableProperty]
+    public partial string BlockersTitle { get; private set; } = "";
+
     // ---- Manual setup (Flatpak and Snap Steam) ----------------------------------------------
 
     [ObservableProperty]
@@ -1114,6 +1117,8 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     private void UpdateBlockers()
     {
         var blockers = new List<string>();
+        // Without a restart, repair and an up-to-date setup still run; only say what's blocked.
+        var restartOnly = true;
         if (Preflight is { } pf)
         {
             if (pf.StartedBySteam)
@@ -1126,13 +1131,16 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
                     || problem.StartsWith(SteamPreflightService.ReadFailurePrefix, StringComparison.Ordinal)
                 )
             );
+            restartOnly = !pf.Problems.Any(problem => problem.StartsWith(SteamPreflightService.ReadFailurePrefix, StringComparison.Ordinal));
         }
         if (_gameProcess.IsAnyRunning)
         {
+            restartOnly = false;
             blockers.Add("Close GAMMA and Mod Organizer first. Steam setup changes the Proton prefix they run in.");
         }
         HasBlockers = blockers.Count > 0 && !IsManual;
         BlockersText = string.Join("\n", blockers);
+        BlockersTitle = restartOnly ? "Steam can't be restarted from here" : "Steam setup can't run right now";
         UpdateActions();
     }
 
