@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             x:Class="StalkerGamma.Gui.Views.ToolsView"
+             x:DataType="vm:ToolsViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <c:PageHeader Eyebrow="MAINTENANCE" Title="Tools"
+                      Description="Check your install, keep backups of your saves and free up disk space."/>
+
+        <Panel Grid.Row="1">
+            <c:EmptyState Icon="{StaticResource Icon.Wrench}" IsVisible="{Binding !HasInstall}"
+                          Title="Nothing to look after yet"
+                          Message="Checks, backups and clean-up need an installed GAMMA.">
+                <c:EmptyState.Action>
+                    <Button Classes="accent" Command="{Binding OpenInstallCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Download}"/>
+                            <TextBlock Text="Install GAMMA"/>
+                        </StackPanel>
+                    </Button>
+                </c:EmptyState.Action>
+            </c:EmptyState>
+
+            <c:EmptyState Icon="{StaticResource Icon.Shield}" IsVisible="{Binding HasInstall}"
+                          Title="Nothing has run yet"
+                          Message="Results of checks, backups and clean-ups for this install show up here."/>
+        </Panel>
+    </Grid>
+</UserControl>

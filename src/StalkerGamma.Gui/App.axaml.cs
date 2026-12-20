@@ -7,6 +7,14 @@ using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Stalker.Gamma.Extensions;
 using StalkerGamma.Gui.Services;
+using StalkerGamma.Gui.Services.Desktop;
+using StalkerGamma.Gui.Services.Install;
+using StalkerGamma.Gui.Services.Maintenance;
+using StalkerGamma.Gui.Services.Mods;
+using StalkerGamma.Gui.Services.Play;
+using StalkerGamma.Gui.Services.Shell;
+using StalkerGamma.Gui.Services.Steam;
+using StalkerGamma.Gui.Services.Updates;
 using StalkerGamma.Gui.ViewModels;
 using StalkerGamma.Gui.Views;
 
@@ -89,17 +97,21 @@ public partial class App : Application
     private readonly CancellationTokenSource _shutdown = new();
     private bool _startedTasks;
 
+    /// <summary>
+    /// The shared services every page builds on, then one call per area. Areas register their
+    /// own services in Services/&lt;Area&gt;/&lt;Area&gt;ServiceRegistration.cs (see docs/architecture.md).
+    /// </summary>
     private static ServiceProvider BuildServices() =>
         new ServiceCollection()
             .RegisterCoreGammaServices()
             .AddGuiHttpClient()
+            .AddSingleton<LogService>()
             .AddSingleton<GuiSettingsService>()
             .AddSingleton<SettingsService>()
             .AddSingleton<Mo2ProfileService>()
             .AddSingleton<SetupUtilitiesService>()
             .AddSingleton<IUtilitiesReady, UtilitiesReadyService>()
             .AddSingleton<OperationRunner>()
-            .AddSingleton<LogService>()
             .AddSingleton<ResumeService>()
             .AddSingleton<ProgressTracker>()
             .AddSingleton<GammaOperations>()
@@ -109,29 +121,15 @@ public partial class App : Application
             .AddSingleton<DiskInfoService>()
             .AddSingleton<InstallStateService>()
             .AddSingleton<UpdateStatusService>()
-            .AddSingleton<IBackupService, Services.Maintenance.BackupService>()
             .AddSingleton<GameProcessService>()
             .AddSingleton<IStartupTask>(sp => sp.GetRequiredService<GameProcessService>())
-            .AddSingleton<GetRemoteGitRepoCommit>()
-            .AddSingleton<AnomalyService>()
-            .AddSingleton<AppUpdateService>()
-            .AddSingleton<UltrawideFixService>()
-            .AddSingleton<Services.Steam.SteamLocator>()
-            .AddSingleton<Services.Steam.CompatToolCatalog>()
-            .AddSingleton<Services.Steam.ShortcutsVdfService>()
-            .AddSingleton<Services.Steam.ConfigVdfService>()
-            .AddSingleton<Services.Steam.SteamProcessService>()
-            .AddSingleton<Services.Steam.ProtonPrefixService>()
-            .AddSingleton<Services.Steam.ProtontricksService>()
-            .AddSingleton<Services.Steam.SteamGridArtService>()
-            .AddSingleton<Services.Steam.SteamIntegrationService>()
-            .AddSingleton<Services.Steam.SteamPreflightService>()
-            .AddSingleton<MainViewModel>()
-            .AddSingleton<InstallViewModel>()
-            .AddSingleton<UpdatesViewModel>()
-            .AddSingleton<ModsViewModel>()
-            .AddSingleton<Mo2ProfilesViewModel>()
-            .AddSingleton<SettingsViewModel>()
-            .AddSingleton<SteamSetupViewModel>()
+            .AddShellServices()
+            .AddPlayServices()
+            .AddInstallServices()
+            .AddSteamServices()
+            .AddUpdatesServices()
+            .AddMaintenanceServices()
+            .AddModsServices()
+            .AddDesktopServices()
             .BuildServiceProvider();
 }
