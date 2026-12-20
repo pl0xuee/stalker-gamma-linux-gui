@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace StalkerGamma.Gui.Services.Steam;
@@ -19,8 +18,8 @@ public class ConfigVdfService
         {
             throw new FileNotFoundException($"Steam config.vdf not found at {path}");
         }
-        Backup(path);
         var text = File.ReadAllText(path);
+        SteamFileBackup.Rotate(path, "config");
 
         var entry =
             $"\t\t\t\t\t\"{unsignedAppId}\"\n"
@@ -34,12 +33,10 @@ public class ConfigVdfService
         {
             // Drop any existing block for this appid first (idempotent re-runs / tool changes).
             // Only inside CompatToolMapping: the same number can key unrelated blocks elsewhere.
-            var inner = Regex.Replace(
-                text[(open + 1)..close],
-                $"[ \\t]*\"{unsignedAppId}\"\\s*\\{{[^{{}}]*\\}}\\n?",
-                ""
-            );
-            text = text[..(open + 1)] + "\n" + entry + inner + text[close..];
+            var inner = EntryRx(unsignedAppId).Replace(text[(open + 1)..close], "");
+            // The entry brings its own line break; without trimming, every run would leave
+            // one more blank line between the brace and the first entry.
+            text = text[..(open + 1)] + "\n" + entry + inner.TrimStart('\r', '\n') + text[close..];
         }
         else
         {
@@ -60,6 +57,33 @@ public class ConfigVdfService
         }
 
         AtomicFile.WriteAllText(path, text);
+    }
+
+    /// <summary>
+    /// Removes the compatibility tool setting for an appid. Returns false (and leaves the file
+    /// untouched) when there was none.
+    /// </summary>
+    public bool RemoveCompatTool(SteamInstallation steam, long unsignedAppId)
+    {
+        var path = steam.ConfigVdfPath;
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+        var text = File.ReadAllText(path);
+        if (FindMappingBlock(text) is not (int open, int close))
+        {
+            return false;
+        }
+        var inner = text[(open + 1)..close];
+        var without = EntryRx(unsignedAppId).Replace(inner, "");
+        if (without == inner)
+        {
+            return false;
+        }
+        SteamFileBackup.Rotate(path, "config");
+        AtomicFile.WriteAllText(path, text[..(open + 1)] + without + text[close..]);
+        return true;
     }
 
     /// <summary>Reads back the tool name mapped for an appid, for post-restart verification.</summary>
@@ -130,23 +154,7 @@ public class ConfigVdfService
         throw new InvalidDataException("Unterminated CompatToolMapping block in config.vdf");
     }
 
-    private static void Backup(string path)
-    {
-        var backupDir = Path.Join(Path.GetDirectoryName(path), "backups");
-        Directory.CreateDirectory(backupDir);
-        File.Copy(
-            path,
-            Path.Join(backupDir, $"config_{DateTimeOffset.Now.ToUnixTimeSeconds()}.bak"),
-            true
-        );
-        foreach (
-            var stale in new DirectoryInfo(backupDir)
-                .GetFiles("config_*.bak")
-                .OrderByDescending(f => f.Name)
-                .Skip(5)
-        )
-        {
-            stale.Delete();
-        }
-    }
+    /// <summary>One app's block inside CompatToolMapping, with its indentation and line break.</summary>
+    private static Regex EntryRx(long unsignedAppId) =>
+        new($"[ \\t]*\"{unsignedAppId}\"\\s*\\{{[^{{}}]*\\}}\\r?\\n?");
 }

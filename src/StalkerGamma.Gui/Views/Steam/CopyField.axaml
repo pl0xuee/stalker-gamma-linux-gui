@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:st="using:StalkerGamma.Gui.Views.Steam"
+             x:Class="StalkerGamma.Gui.Views.Steam.CopyField"
+             x:DataType="st:CopyField"
+             x:Name="Root">
+    <StackPanel Spacing="4">
+        <TextBlock Classes="caption muted" Text="{Binding #Root.Label}"
+                   IsVisible="{Binding #Root.Label, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <Border Classes="inset" Padding="10,3,3,3">
+            <Grid ColumnDefinitions="*,Auto">
+                <SelectableTextBlock Classes="mono" Text="{Binding #Root.Value}" TextWrapping="Wrap"
+                                     VerticalAlignment="Center" Margin="0,4"/>
+                <Button Grid.Column="1" x:Name="CopyButton" Classes="icon small" VerticalAlignment="Top"
+                        Margin="8,0,0,0" Click="OnCopy" ToolTip.Tip="Copy"
+                        AutomationProperties.Name="{Binding #Root.Label, StringFormat='Copy {0}', FallbackValue='Copy'}">
+                    <PathIcon x:Name="CopyIcon" Classes="small" Data="{StaticResource Icon.Copy}"/>
+                </Button>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>
