@@ -5,7 +5,11 @@ using System.Threading.Tasks;
 
 namespace StalkerGamma.Gui.Utilities;
 
-/// <summary>Vendored from stalker-gamma-cli/Utilities/ModListUtility.cs (MO2 modlist.txt parser).</summary>
+/// <summary>
+/// Vendored from stalker-gamma-cli/Utilities/ModListUtility.cs (MO2 modlist.txt parser). Write
+/// through <see cref="Services.Mods.ModListWriter"/>, which keeps writes from overlapping and
+/// refuses them while Mod Organizer is open.
+/// </summary>
 public static class ModListUtility
 {
     public static async Task<List<ModListRecord>> GetModListAsync(string pathToModList)
@@ -29,19 +33,37 @@ public static class ModListUtility
             .ToList();
     }
 
-    public static async Task SaveModListAsync(string pathToModList, List<ModListRecord> mods) =>
-        await AtomicWriteLinesAsync(
+    /// <summary>
+    /// Writes the records one per line, keeping the line endings the file already has (Mod
+    /// Organizer writes CRLF; the GAMMA download uses LF).
+    /// </summary>
+    public static async Task SaveModListAsync(string pathToModList, IEnumerable<ModListRecord> mods)
+    {
+        var newline = UsesCrLf(pathToModList) ? "\r\n" : "\n";
+        var lines = mods.Select(x => x.Status switch
+        {
+            ModStatus.Passthrough => x.Raw ?? x.Name,
+            ModStatus.Enabled => $"+{x.Name}",
+            _ => $"-{x.Name}",
+        });
+        await Services.AtomicFile.WriteAllTextAsync(
             pathToModList,
-            mods.Select(x => x.Status switch
-            {
-                ModStatus.Passthrough => x.Raw ?? x.Name,
-                ModStatus.Enabled => $"+{x.Name}",
-                _ => $"-{x.Name}",
-            })
+            string.Join(newline, lines) + newline
         );
+    }
 
-    private static async Task AtomicWriteLinesAsync(string path, System.Collections.Generic.IEnumerable<string> lines) =>
-        await Services.AtomicFile.WriteAllTextAsync(path, string.Join('\n', lines) + '\n');
+    private static bool UsesCrLf(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+        using var reader = new StreamReader(path);
+        var buffer = new char[4096];
+        var read = reader.ReadBlock(buffer, 0, buffer.Length);
+        var newline = System.Array.IndexOf(buffer, '\n', 0, read);
+        return newline > 0 && buffer[newline - 1] == '\r';
+    }
 }
 
 public enum ModStatus

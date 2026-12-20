@@ -1,84 +1,226 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:mods="using:StalkerGamma.Gui.Services.Mods"
              x:Class="StalkerGamma.Gui.Views.ModsView"
              x:DataType="vm:ModsViewModel">
-    <!-- The action buttons drop under the filter box when the page is narrow. -->
     <UserControl.Styles>
-        <Style Selector="WrapPanel#ToolbarActions">
-            <Setter Property="Grid.Column" Value="1"/>
-            <Setter Property="Margin" Value="8,0,0,0"/>
+        <!-- Separators are group headings: a short amber-tinted band instead of a mod row.
+             ModsView.axaml.cs sets the class as rows are realised. -->
+        <Style Selector="DataGridRow.separator">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Background" Value="{StaticResource Brush.AmberTint}" />
         </Style>
-        <ContainerQuery Name="ModsPage" Query="max-width:719">
-            <Style Selector="WrapPanel#ToolbarActions">
-                <Setter Property="Grid.Column" Value="0"/>
-                <Setter Property="Grid.Row" Value="1"/>
-                <Setter Property="Grid.ColumnSpan" Value="2"/>
-                <Setter Property="Margin" Value="0,8,0,0"/>
-            </Style>
-        </ContainerQuery>
+        <Style Selector="DataGridCell CheckBox">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Container.Name="ModsPage" Container.Sizing="Width">
-        <StackPanel Grid.Row="0" Spacing="2">
-            <TextBlock Classes="eyebrow" Text="LOADOUT"/>
-            <TextBlock Classes="display" Text="Mods"/>
-            <TextBlock Classes="small muted" Text="{Binding ProfileName, StringFormat='MO2 profile: {0}'}" Margin="0,4,0,0"/>
-            <TextBlock Classes="small muted" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+        <c:PageHeader Eyebrow="LOADOUT" Title="Mods"
+                      Description="Turn mods on or off for one Mod Organizer profile. Changes save as you click.">
+            <c:PageHeader.Meta>
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasProfiles}">
+                        <TextBlock Classes="small muted" Text="Profile" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                                  MinWidth="200" ToolTip.Tip="The Mod Organizer profile whose mods are listed here">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:Mo2ProfileOption">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <Border Classes="pill amber" IsVisible="{Binding IsGammaTarget}"
+                                                ToolTip.Tip="GAMMA updates install here">
+                                            <TextBlock Text="GAMMA" />
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <Border Classes="chip" IsVisible="{Binding HasMods}">
+                        <TextBlock Text="{Binding EnabledSummary}" />
+                    </Border>
+                    <TextBlock Classes="small amber" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Text="{Binding OtherProfileNote}"
+                               IsVisible="{Binding OtherProfileNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </WrapPanel>
+            </c:PageHeader.Meta>
+        </c:PageHeader>
+
+        <!-- What's in the way, and what the last action did -->
+        <StackPanel Grid.Row="1" Spacing="8">
+            <c:Callout Severity="Warning" Margin="0,0,0,8" IsVisible="{Binding IsMo2Running}"
+                       Icon="{StaticResource Icon.Lock}"
+                       Title="{x:Static mods:Mo2Guard.RunningTitle}"
+                       Message="{x:Static mods:Mo2Guard.RunningMessage}" />
+            <c:Callout Severity="Danger" Margin="0,0,0,8" Title="Couldn't read the mod list"
+                       Message="{Binding LoadError}"
+                       IsVisible="{Binding LoadError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <c:Callout.Actions>
+                    <Button Classes="ghost" Content="Try again" Command="{Binding RefreshCommand}" />
+                </c:Callout.Actions>
+            </c:Callout>
+            <c:Callout Margin="0,0,0,8" Severity="{Binding NoticeSeverity}"
+                       Title="{Binding NoticeTitle}" Message="{Binding NoticeMessage}"
+                       IsDismissible="True" DismissCommand="{Binding DismissNoticeCommand}"
+                       IsVisible="{Binding NoticeTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,12,0,8">
-            <TextBox Grid.Column="0" Text="{Binding Filter}" PlaceholderText="Filter mods by name…">
+        <!-- Ultrawide: GAMMA ships the widescreen fixes installed but switched off -->
+        <Border Grid.Row="2" Classes="card" Padding="16,6" Margin="0,0,0,12" IsVisible="{Binding HasMods}">
+            <Expander Classes="flat" IsExpanded="{Binding IsUltrawideExpanded}">
+                <Expander.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <PathIcon Classes="muted" Data="{StaticResource Icon.Monitor}" />
+                        <TextBlock Text="Ultrawide monitor" VerticalAlignment="Center" />
+                        <TextBlock Classes="small muted" FontWeight="Normal" VerticalAlignment="Center"
+                                   Text="Fix a stretched HUD, PDA and scopes" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Spacing="12" Margin="0,0,0,10">
+                    <TextBlock Classes="small muted" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
+                               Text="GAMMA installs the widescreen fixes but leaves them off. This turns on Dynamic Aspect Ratio Tweaks (HUD, 3D PDA, minimap and map markers) and the 2D-scope patch for your screen. To undo it, untick them in the list below." />
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <TextBlock Classes="small" Text="Screen shape" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding AspectRatios}" SelectedItem="{Binding SelectedAspectRatio}"
+                                  MinWidth="100" />
+                        <Button Content="Turn on widescreen fixes" Command="{Binding FixUltrawideCommand}" />
+                    </WrapPanel>
+                    <c:Callout Severity="{Binding UltrawideSeverity}" Message="{Binding UltrawideMessage}"
+                               IsVisible="{Binding UltrawideMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </Expander>
+        </Border>
+
+        <!-- Toolbar: the filter gets its own row so it never shrinks under the buttons -->
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12"
+              IsVisible="{Binding HasMods}">
+            <TextBox Text="{Binding Filter}" PlaceholderText="Filter mods" MinWidth="240">
                 <TextBox.InnerLeftContent>
-                    <PathIcon Classes="muted" Data="{StaticResource Icon.Search}" Margin="10,0,0,0"/>
+                    <PathIcon Classes="muted" Data="{StaticResource Icon.Search}" Margin="10,0,0,0" />
                 </TextBox.InnerLeftContent>
+                <TextBox.InnerRightContent>
+                    <Button Classes="icon small" Margin="0,0,2,0" ToolTip.Tip="Clear the filter"
+                            Command="{Binding ClearFilterCommand}" IsVisible="{Binding IsFiltering}">
+                        <PathIcon Classes="small" Data="{StaticResource Icon.Close}" />
+                    </Button>
+                </TextBox.InnerRightContent>
             </TextBox>
-            <WrapPanel Name="ToolbarActions">
-                <Button Content="Enable shown" Command="{Binding SetShownCommand}" CommandParameter="on" Margin="0,0,8,0"/>
-                <Button Content="Disable shown" Command="{Binding SetShownCommand}" CommandParameter="off" Margin="0,0,8,0"/>
-                <Button Command="{Binding RefreshCommand}" Margin="0,0,8,0">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                <Border Classes="chip" IsVisible="{Binding IsFiltering}">
+                    <TextBlock Text="{Binding MatchSummary}" />
+                </Border>
+                <ToggleButton Classes="ghost" IsChecked="{Binding GroupsCollapsed}"
+                              IsVisible="{Binding HasGroups}" IsEnabled="{Binding !IsFiltering}"
+                              ToolTip.Tip="Show only the group headings. Each heading's arrow opens one group.">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Data="{StaticResource Icon.Refresh}"/>
-                        <TextBlock Text="Refresh"/>
+                        <PathIcon Data="{StaticResource Icon.ChevronUp}" />
+                        <TextBlock Text="Collapse groups" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+
+            <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right" Margin="0,8,0,0"
+                       ItemSpacing="8" LineSpacing="8">
+                <Button Content="Enable shown" Command="{Binding SetShownCommand}" CommandParameter="on"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="Turns on every mod the filter shows. Type in the filter first." />
+                <Button Content="Disable shown" Command="{Binding SetShownCommand}" CommandParameter="off"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="Turns off every mod the filter shows. Type in the filter first." />
+                <Button Classes="ghost" Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="Read the mod list from disk again">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Refresh}" />
+                        <TextBlock Text="Refresh" />
                     </StackPanel>
                 </Button>
-                <Button Content="Delete selected" Classes="danger" Command="{Binding DeleteSelectedCommand}"/>
+                <Button Content="Remove from profile" Command="{Binding RemoveSelectedCommand}"
+                        ToolTip.Tip="Take the selected mod off this profile's list. Its files stay." />
+                <Button Classes="danger" Command="{Binding DeleteSelectedFilesCommand}"
+                        ToolTip.Tip="Delete the selected mod's folder from disk, for every profile">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Trash}" />
+                        <TextBlock Text="Delete files…" />
+                    </StackPanel>
+                </Button>
             </WrapPanel>
         </Grid>
 
-        <!-- Ultrawide: GAMMA ships the widescreen fixes installed but switched off -->
-        <Border Grid.Row="2" Classes="card" Padding="16,12" Margin="0,0,0,12">
-            <StackPanel Spacing="6">
-                <WrapPanel>
-                    <TextBlock Classes="eyebrow" Text="ULTRAWIDE" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <TextBlock Text="Aspect ratio:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <ComboBox ItemsSource="{Binding AspectRatios}"
-                              SelectedItem="{Binding SelectedAspectRatio}"
-                              MinWidth="100" Margin="0,0,8,0"/>
-                    <Button Content="Fix stretched UI" Classes="accent"
-                            Command="{Binding FixUltrawideCommand}"/>
-                </WrapPanel>
-                <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                           Text="Switches on the widescreen fixes GAMMA already installs but ships disabled: Dynamic Aspect Ratio Tweaks (HUD, 3D PDA, minimap, map markers) plus the matching 2D scope reticle patch. Tune it in-game under MCM → DART; undo it by unticking those rows below."/>
-                <TextBlock Text="{Binding UltrawideStatusText}" Classes="mono muted" TextWrapping="Wrap"
-                           IsVisible="{Binding UltrawideStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            </StackPanel>
-        </Border>
+        <Panel Grid.Row="4">
+            <DataGrid x:Name="ModsGrid" ItemsSource="{Binding VisibleMods}" SelectedItem="{Binding SelectedMod}"
+                      AutoGenerateColumns="False" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      CanUserResizeColumns="False" SelectionMode="Single" IsReadOnly="True"
+                      IsVisible="{Binding HasMods}">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="48">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:ModRow">
+                                <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <CheckBox IsVisible="{Binding IsMod}" IsChecked="{Binding Enabled}"
+                                              IsEnabled="{Binding $parent[DataGrid].((vm:ModsViewModel)DataContext).CanEdit}"
+                                              HorizontalAlignment="Center" />
+                                    <Button Classes="icon small" IsVisible="{Binding IsSeparator}"
+                                            Command="{Binding $parent[DataGrid].((vm:ModsViewModel)DataContext).ToggleGroupCommand}"
+                                            CommandParameter="{Binding}"
+                                            IsEnabled="{Binding !$parent[DataGrid].((vm:ModsViewModel)DataContext).IsFiltering}"
+                                            ToolTip.Tip="Open or close this group">
+                                        <Panel>
+                                            <PathIcon Classes="amber" Data="{StaticResource Icon.ChevronDown}"
+                                                      IsVisible="{Binding !IsCollapsed}" />
+                                            <PathIcon Classes="amber" Data="{StaticResource Icon.ChevronRight}"
+                                                      IsVisible="{Binding IsCollapsed}" />
+                                        </Panel>
+                                    </Button>
+                                    <PathIcon Classes="small subtle" Data="{StaticResource Icon.Lock}"
+                                              IsVisible="{Binding IsUnmanaged}"
+                                              ToolTip.Tip="Mod Organizer manages this entry itself" />
+                                </Panel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="MOD" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:ModRow">
+                                <Panel Margin="12,0">
+                                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsSeparator}">
+                                        <TextBlock Classes="eyebrow" Text="{Binding GroupTitle}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Classes="mono muted" VerticalAlignment="Center"
+                                                   Margin="12,0,0,0" Text="{Binding GroupSummary}" />
+                                    </Grid>
+                                    <TextBlock IsVisible="{Binding !IsSeparator}" Text="{Binding DisplayName}"
+                                               Classes.muted="{Binding !Enabled}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Panel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
 
-        <DataGrid Grid.Row="3" ItemsSource="{Binding VisibleMods}"
-                  SelectedItem="{Binding SelectedMod}"
-                  AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="ENABLED" Width="105">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="vm:ModRow">
-                            <CheckBox IsChecked="{Binding Enabled}" IsEnabled="{Binding IsToggleable}"
-                                      HorizontalAlignment="Center"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
-            </DataGrid.Columns>
-        </DataGrid>
+            <c:EmptyState Icon="{StaticResource Icon.Search}" IsVisible="{Binding HasNoMatches}"
+                          Title="Nothing matches" Message="No mod or group name contains that text.">
+                <c:EmptyState.Action>
+                    <Button Classes="ghost" Content="Clear the filter" Command="{Binding ClearFilterCommand}" />
+                </c:EmptyState.Action>
+            </c:EmptyState>
+
+            <c:EmptyState Icon="{StaticResource Icon.Mods}" IsVisible="{Binding ShowEmptyState}"
+                          Title="No mod list yet" Message="{Binding EmptyMessage}">
+                <c:EmptyState.Action>
+                    <Button Classes="accent" Command="{Binding GoToInstallCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Download}" />
+                            <TextBlock Text="Go to Install" />
+                        </StackPanel>
+                    </Button>
+                </c:EmptyState.Action>
+            </c:EmptyState>
+        </Panel>
     </Grid>
 </UserControl>
