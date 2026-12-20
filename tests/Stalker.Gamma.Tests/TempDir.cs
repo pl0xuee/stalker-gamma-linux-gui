@@ -1,13 +1,15 @@
 namespace Stalker.Gamma.Tests;
 
 /// <summary>
-/// A unique folder under the system temp folder that's deleted when disposed
+/// A unique folder under the test output folder that's deleted when disposed. Not the system
+/// temp folder: the Anomaly installer tests need 10 GB free there, which a RAM-backed /tmp
+/// often doesn't have.
 /// </summary>
 public sealed class TempDir : IDisposable
 {
     public string Path { get; } =
         System.IO.Path.Join(
-            System.IO.Path.GetTempPath(),
+            AppContext.BaseDirectory,
             "stalker-gamma-tests",
             Guid.NewGuid().ToString("N")
         );
