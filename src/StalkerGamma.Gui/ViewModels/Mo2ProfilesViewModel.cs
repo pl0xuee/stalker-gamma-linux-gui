@@ -7,38 +7,114 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stalker.Gamma.Utilities;
+using StalkerGamma.Gui.Controls;
+using StalkerGamma.Gui.Models;
 using StalkerGamma.Gui.Services;
+using StalkerGamma.Gui.Services.Mods;
 using StalkerGamma.Gui.Utilities;
 
 namespace StalkerGamma.Gui.ViewModels;
 
+/// <summary>One MO2 profile folder as the MO2 Profiles list shows it.</summary>
+public sealed class Mo2ProfileRow(Mo2ProfileInfo info, bool isInUse, bool isGammaTarget)
+{
+    public string Name => info.Name;
+
+    /// <summary>Mod Organizer opens this profile (selected_profile in ModOrganizer.ini).</summary>
+    public bool IsInUse => isInUse;
+
+    /// <summary>GAMMA updates install into this profile (the config profile's Mo2Profile).</summary>
+    public bool IsGammaTarget => isGammaTarget;
+
+    public string ModsCaption => Mo2ProfileFolders.ModsCaption(info);
+
+    public string ModifiedCaption => Mo2ProfileFolders.ModifiedCaption(info);
+
+    /// <summary>Why this profile can't be deleted, or null when it can.</summary>
+    public string? DeleteBlockedReason => Mo2ProfileFolders.DeleteBlockedReason(isInUse, isGammaTarget);
+}
+
 public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
 {
-    public ObservableCollection<string> Profiles { get; } = [];
+    public ObservableCollection<Mo2ProfileRow> Profiles { get; } = [];
 
     [ObservableProperty]
-    public partial string? SelectedProfile { get; set; }
+    [NotifyPropertyChangedFor(nameof(DeleteTip), nameof(DuplicateTitle))]
+    [NotifyCanExecuteChangedFor(nameof(UseInMo2Command), nameof(DeleteSelectedCommand), nameof(StartDuplicateCommand), nameof(CreateDuplicateCommand))]
+    public partial Mo2ProfileRow? SelectedProfile { get; set; }
+
+    /// <summary>"Mod Organizer opens Ironman"; null when there's no ini or no entry.</summary>
+    [ObservableProperty]
+    public partial string? InUseSummary { get; private set; }
+
+    /// <summary>"GAMMA updates install into G.A.M.M.A"; null without a config profile.</summary>
+    [ObservableProperty]
+    public partial string? GammaTargetSummary { get; private set; }
 
     [ObservableProperty]
-    public partial string CurrentProfileText { get; set; } = "";
+    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
+    public partial bool HasProfiles { get; private set; }
 
     [ObservableProperty]
-    public partial string StatusText { get; set; } = "";
+    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
+    public partial string? LoadError { get; private set; }
+
+    public bool ShowEmptyState => !HasProfiles && LoadError is null;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseInMo2Command), nameof(DeleteSelectedCommand), nameof(StartDuplicateCommand), nameof(CreateDuplicateCommand))]
+    public partial bool IsMo2Running { get; private set; }
+
+    /// <summary>A copy, switch or delete is in progress.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseInMo2Command), nameof(DeleteSelectedCommand), nameof(StartDuplicateCommand), nameof(CreateDuplicateCommand))]
+    public partial bool IsBusy { get; private set; }
+
+    /// <summary>The inline "new profile" row is open.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateDuplicateCommand))]
+    public partial bool IsDuplicating { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateDuplicateCommand))]
     public partial string NewProfileName { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateDuplicateCommand))]
+    public partial string? NewProfileNameError { get; private set; }
+
+    public string DuplicateTitle => SelectedProfile is { } row ? $"New profile from {row.Name}" : "";
+
+    public string DeleteTip =>
+        SelectedProfile?.DeleteBlockedReason
+        ?? "Deletes the profile's folder: its mod list, load order and settings. Mods stay installed.";
+
+    [ObservableProperty]
+    public partial CalloutSeverity NoticeSeverity { get; private set; }
+
+    [ObservableProperty]
+    public partial string? NoticeTitle { get; private set; }
+
+    [ObservableProperty]
+    public partial string? NoticeMessage { get; private set; }
 
     public Mo2ProfilesViewModel(
         SettingsService settings,
         Mo2ProfileService mo2Profiles,
+        Mo2Guard guard,
+        NavigationService navigation,
         LogService log,
         IDialogService dialogs
     )
     {
         _settings = settings;
         _mo2Profiles = mo2Profiles;
+        _guard = guard;
+        _navigation = navigation;
         _log = log;
         _dialogs = dialogs;
+        IsMo2Running = guard.IsMo2Running;
+        guard.Changed += OnMo2Changed;
     }
 
     public Task OnNavigatedToAsync(string? section)
@@ -47,159 +123,295 @@ public partial class Mo2ProfilesViewModel : ViewModelBase, IPageViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Copies the selected profile into a new one. An empty MO2 profile is useless for GAMMA —
-    /// it needs at least modlist.txt — so duplicating is the only sensible "new".
-    /// </summary>
-    [RelayCommand]
-    private void Duplicate()
-    {
-        var p = _settings.ActiveProfile;
-        if (p is null || SelectedProfile is null)
-        {
-            StatusText = "Select a profile to copy first.";
-            return;
-        }
-        var name = NewProfileName.Trim();
-        if (name.Length == 0)
-        {
-            StatusText = "Type a name for the new profile.";
-            return;
-        }
-        if (!Models.CliProfile.IsValidMo2ProfileName(name))
-        {
-            StatusText = "That name can't be used for a folder. Leave out / \\ and \"..\".";
-            return;
-        }
-        var layout = new GammaLayout(p.Gamma);
-        var source = layout.ProfileDir(SelectedProfile);
-        var target = layout.ProfileDir(name);
-        if (Directory.Exists(target))
-        {
-            StatusText = $"A profile named '{name}' already exists.";
-            return;
-        }
-        try
-        {
-            Directory.CreateDirectory(target);
-            foreach (var file in new DirectoryInfo(source).GetFiles())
-            {
-                file.CopyTo(Path.Join(target, file.Name));
-            }
-            _log.Append($"Created MO2 profile '{name}' from '{SelectedProfile}'");
-            NewProfileName = "";
-        }
-        catch (Exception e)
-        {
-            StatusText = $"Could not create profile: {e.Message}";
-            _log.Append($"Could not create MO2 profile: {e.Message}");
-            return;
-        }
-        Refresh();
-        SelectedProfile = name;
-    }
-
     [RelayCommand]
     public void Refresh()
     {
-        // Clearing the list drops the ListBox selection, so put it back afterwards — otherwise
-        // "Set as selected" and "Delete" deselect the row you were just working on.
-        var previous = SelectedProfile;
+        var previous = SelectedProfile?.Name;
         Profiles.Clear();
+        LoadError = null;
+        InUseSummary = null;
+        GammaTargetSummary = null;
         var p = _settings.ActiveProfile;
-        if (p is null)
-        {
-            StatusText = Strings.NoActiveProfile;
-            return;
-        }
         try
         {
-            ProfileUtility.ValidateProfileExists(p.Gamma);
-            foreach (var name in _mo2Profiles.ListProfiles(p.Gamma))
+            if (p is null)
             {
-                Profiles.Add(name);
+                return;
             }
-            if (previous is not null && Profiles.Contains(previous))
+            var layout = new GammaLayout(p.Gamma);
+            if (!Directory.Exists(layout.ProfilesDir))
             {
-                SelectedProfile = previous;
+                return;
             }
-            CurrentProfileText = _mo2Profiles.GetSelectedProfile(p.Gamma) is { } sel
-                ? $"Selected in ModOrganizer.ini: {sel}"
-                : "ModOrganizer.ini not found or has no selected profile";
-            StatusText = $"{Profiles.Count} profile(s)";
+            GammaTargetSummary = $"GAMMA updates install into {p.Mo2Profile}";
+            var inUse = _mo2Profiles.GetSelectedProfile(p.Gamma);
+            InUseSummary = inUse is null ? null : $"Mod Organizer opens {inUse}";
+            foreach (var name in Mo2ProfileFolders.Visible(_mo2Profiles.ListProfiles(p.Gamma)))
+            {
+                var info = Mo2ProfileFolders.Describe(layout, name);
+                Profiles.Add(new Mo2ProfileRow(info, name == inUse, name == p.Mo2Profile));
+            }
         }
-        catch (Exception e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            StatusText = e.Message;
+            Profiles.Clear();
+            LoadError = $"{e.Message} Check that the GAMMA folder is readable, then press Refresh.";
+            _log.Append($"Couldn't read the MO2 profiles: {e.Message}");
+        }
+        finally
+        {
+            HasProfiles = Profiles.Count > 0;
+            SelectedProfile = Profiles.FirstOrDefault(r => r.Name == previous);
+            if (SelectedProfile is null)
+            {
+                IsDuplicating = false;
+            }
+            UpdateNameError();
         }
     }
 
-    [RelayCommand]
-    private async Task SetSelectedAsync()
+    private bool CanUseInMo2() => CanWrite() && SelectedProfile is { IsInUse: false };
+
+    /// <summary>
+    /// Makes Mod Organizer open the selected profile, and offers to point GAMMA updates at it
+    /// too, since updates only touch the profile they install into.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUseInMo2))]
+    private async Task UseInMo2Async()
     {
-        var p = _settings.ActiveProfile;
-        if (p is null || SelectedProfile is null)
+        if (_settings.ActiveProfile is not { } p || SelectedProfile is not { } row)
         {
             return;
         }
+        var alsoUpdates = false;
+        if (!row.IsGammaTarget && !_settings.IsReadOnly)
+        {
+            var choice = await _dialogs.ChooseAsync(
+                "Also install GAMMA updates into this profile?",
+                $"GAMMA updates install into {p.Mo2Profile} now, and only change the mods in that profile. "
+                    + $"Install them into {row.Name} instead to keep it up to date.",
+                ["Install updates here too", "Only Mod Organizer"],
+                1
+            );
+            if (choice is null)
+            {
+                return;
+            }
+            alsoUpdates = choice == 0;
+        }
+        IsBusy = true;
         try
         {
-            await _mo2Profiles.SetSelectedProfileAsync(p.Gamma, SelectedProfile, CancellationToken.None);
+            _guard.ThrowIfRunning();
+            await _mo2Profiles.SetSelectedProfileAsync(p.Gamma, row.Name, CancellationToken.None);
+            if (alsoUpdates)
+            {
+                await SetGammaTargetAsync(p, row.Name);
+            }
+            ShowNotice(
+                CalloutSeverity.Success,
+                $"Mod Organizer opens {row.Name}",
+                alsoUpdates ? "GAMMA updates install into it too." : "Start Mod Organizer to play with it."
+            );
         }
-        catch (Exception e)
+        catch (Mo2RunningException)
         {
-            _log.Append($"Could not set MO2 profile: {e.Message}");
-            Refresh();
-            // Refresh overwrites StatusText with the profile count; keep the error visible.
-            StatusText = $"Could not set profile: {e.Message}";
-            return;
+            ShowNotice(CalloutSeverity.Warning, "Not changed", Mo2Guard.RunningMessage);
         }
-        Refresh();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SettingsReadOnlyException)
+        {
+            ShowNotice(CalloutSeverity.Danger, "Couldn't switch profiles", e.Message);
+            _log.Append($"Couldn't switch MO2 profile: {e.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+            Refresh();
+        }
+    }
+
+    /// <summary>Points the active config profile's updates at another MO2 profile and saves.</summary>
+    private async Task SetGammaTargetAsync(CliProfile p, string name)
+    {
+        var original = p.Clone();
+        var edited = p.Clone();
+        edited.Mo2Profile = name;
+        _settings.ReplaceProfile(p, edited);
+        try
+        {
+            await _settings.SaveAsync();
+        }
+        catch
+        {
+            _settings.ReplaceProfile(p, original);
+            throw;
+        }
+        _log.Append($"GAMMA updates now install into the '{name}' MO2 profile");
+    }
+
+    private bool CanStartDuplicate() => CanWrite() && SelectedProfile is not null;
+
+    [RelayCommand(CanExecute = nameof(CanStartDuplicate))]
+    private void StartDuplicate()
+    {
+        NewProfileName = UniqueCopyName(SelectedProfile!.Name);
+        IsDuplicating = true;
     }
 
     [RelayCommand]
+    private void CancelDuplicate()
+    {
+        IsDuplicating = false;
+        NewProfileName = "";
+    }
+
+    partial void OnNewProfileNameChanged(string value) => UpdateNameError();
+
+    private void UpdateNameError() =>
+        NewProfileNameError = Mo2ProfileFolders.ValidateNewName(NewProfileName, Profiles.Select(r => r.Name));
+
+    private bool CanCreateDuplicate() =>
+        CanWrite()
+        && IsDuplicating
+        && SelectedProfile is not null
+        && NewProfileName.Trim().Length > 0
+        && NewProfileNameError is null;
+
+    [RelayCommand(CanExecute = nameof(CanCreateDuplicate))]
+    private async Task CreateDuplicateAsync()
+    {
+        if (_settings.ActiveProfile is not { } p || SelectedProfile is not { } row)
+        {
+            return;
+        }
+        var name = NewProfileName.Trim();
+        var layout = new GammaLayout(p.Gamma);
+        IsBusy = true;
+        try
+        {
+            _guard.ThrowIfRunning();
+            await Mo2ProfileFolders.DuplicateAsync(layout.ProfileDir(row.Name), layout.ProfileDir(name));
+            _log.Append($"Created MO2 profile '{name}' from '{row.Name}'");
+            IsDuplicating = false;
+            NewProfileName = "";
+            Refresh();
+            SelectedProfile = Profiles.FirstOrDefault(r => r.Name == name);
+            ShowNotice(CalloutSeverity.Success, $"Created {name}", $"A copy of {row.Name}, with the same mods turned on.");
+        }
+        catch (Mo2RunningException)
+        {
+            ShowNotice(CalloutSeverity.Warning, "Not created", Mo2Guard.RunningMessage);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowNotice(CalloutSeverity.Danger, "Couldn't copy the profile", $"{e.Message} Nothing was created.");
+            _log.Append($"Couldn't copy MO2 profile: {e.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanDelete() => CanWrite() && SelectedProfile is { DeleteBlockedReason: null };
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
     private async Task DeleteSelectedAsync()
     {
-        var p = _settings.ActiveProfile;
-        if (p is null || SelectedProfile is null)
+        if (_settings.ActiveProfile is not { } p || SelectedProfile is not { } row)
         {
             return;
         }
-        var profilePath = new GammaLayout(p.Gamma).ProfileDir(SelectedProfile);
-        if (!Directory.Exists(profilePath))
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Delete profile?",
+            $"This deletes the {row.Name} profile: its mod list, load order and settings. "
+                + "The mods themselves stay installed. It can't be undone.",
+            "Delete profile",
+            danger: true
+        );
+        if (!confirmed)
         {
             return;
         }
-        if (
-            !await _dialogs.ConfirmAsync(
-                "Delete MO2 profile",
-                $"Delete the MO2 profile '{SelectedProfile}' and its settings? This cannot be undone.",
-                "Delete",
-                danger: true
-            )
-        )
-        {
-            return;
-        }
+        IsBusy = true;
         try
         {
-            DirUtils.NormalizePermissions(profilePath);
-            Directory.Delete(profilePath, true);
-            _log.Append($"Deleted MO2 profile {SelectedProfile}");
+            _guard.ThrowIfRunning();
+            // Mod Organizer or the settings may have changed while the dialog was open.
+            var blocked = Mo2ProfileFolders.DeleteBlockedReason(
+                _mo2Profiles.GetSelectedProfile(p.Gamma) == row.Name,
+                p.Mo2Profile == row.Name
+            );
+            if (blocked is not null)
+            {
+                ShowNotice(CalloutSeverity.Warning, "Not deleted", blocked);
+                return;
+            }
+            var dir = new GammaLayout(p.Gamma).ProfileDir(row.Name);
+            await Task.Run(() =>
+            {
+                DirUtils.NormalizePermissions(dir);
+                Directory.Delete(dir, true);
+            });
+            _log.Append($"Deleted MO2 profile '{row.Name}'");
+            ShowNotice(CalloutSeverity.Success, $"Deleted {row.Name}", "Its mods are still installed.");
         }
-        catch (Exception e)
+        catch (Mo2RunningException)
         {
-            _log.Append($"Could not delete MO2 profile: {e.Message}");
-            Refresh();
-            // Refresh overwrites StatusText with the profile count; keep the error visible.
-            StatusText = $"Could not delete profile: {e.Message}";
-            return;
+            ShowNotice(CalloutSeverity.Warning, "Not deleted", Mo2Guard.RunningMessage);
         }
-        Refresh();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ShowNotice(CalloutSeverity.Danger, "Couldn't delete the profile", e.Message);
+            _log.Append($"Couldn't delete MO2 profile: {e.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+            Refresh();
+        }
+    }
+
+    [RelayCommand]
+    private void GoToInstall() => _navigation.Navigate(PageKey.Install);
+
+    [RelayCommand]
+    private void DismissNotice() => NoticeTitle = NoticeMessage = null;
+
+    private bool CanWrite() => !IsMo2Running && !IsBusy;
+
+    private string UniqueCopyName(string source)
+    {
+        var name = $"{source} copy";
+        for (var i = 2; Profiles.Any(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)); i++)
+        {
+            name = $"{source} copy {i}";
+        }
+        return name;
+    }
+
+    private void ShowNotice(CalloutSeverity severity, string title, string message)
+    {
+        NoticeSeverity = severity;
+        NoticeTitle = title;
+        NoticeMessage = message;
+    }
+
+    private void OnMo2Changed()
+    {
+        var wasRunning = IsMo2Running;
+        IsMo2Running = _guard.IsMo2Running;
+        // Mod Organizer writes ModOrganizer.ini and the profiles when it closes.
+        if (wasRunning && !IsMo2Running)
+        {
+            Refresh();
+        }
     }
 
     private readonly SettingsService _settings;
     private readonly Mo2ProfileService _mo2Profiles;
+    private readonly Mo2Guard _guard;
+    private readonly NavigationService _navigation;
     private readonly LogService _log;
     private readonly IDialogService _dialogs;
 }

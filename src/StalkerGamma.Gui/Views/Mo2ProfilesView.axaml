@@ -1,40 +1,135 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:mods="using:StalkerGamma.Gui.Services.Mods"
              x:Class="StalkerGamma.Gui.Views.Mo2ProfilesView"
              x:DataType="vm:Mo2ProfilesViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
-        <StackPanel Grid.Row="0" Spacing="2">
-            <TextBlock Classes="eyebrow" Text="MOD ORGANIZER"/>
-            <TextBlock Classes="display" Text="MO2 Profiles"/>
-            <TextBlock Classes="small muted" Text="{Binding CurrentProfileText}" Margin="0,4,0,0"
-                       IsVisible="{Binding CurrentProfileText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Classes="small muted" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+        <c:PageHeader Eyebrow="MOD ORGANIZER" Title="MO2 profiles"
+                      Description="Each profile has its own mod list, load order and settings. Mod Organizer opens the one marked In use.">
+            <c:PageHeader.Meta>
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <Border Classes="chip" IsVisible="{Binding InUseSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Text="{Binding InUseSummary}" />
+                    </Border>
+                    <Border Classes="chip" IsVisible="{Binding GammaTargetSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Text="{Binding GammaTargetSummary}" />
+                    </Border>
+                </WrapPanel>
+            </c:PageHeader.Meta>
+        </c:PageHeader>
+
+        <!-- What's in the way, and what the last action did -->
+        <StackPanel Grid.Row="1" Spacing="8">
+            <c:Callout Severity="Warning" Margin="0,0,0,8" IsVisible="{Binding IsMo2Running}"
+                       Icon="{StaticResource Icon.Lock}"
+                       Title="{x:Static mods:Mo2Guard.RunningTitle}"
+                       Message="{x:Static mods:Mo2Guard.RunningMessage}" />
+            <c:Callout Severity="Danger" Margin="0,0,0,8" Title="Couldn't read the profiles"
+                       Message="{Binding LoadError}"
+                       IsVisible="{Binding LoadError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <c:Callout.Actions>
+                    <Button Classes="ghost" Content="Try again" Command="{Binding RefreshCommand}" />
+                </c:Callout.Actions>
+            </c:Callout>
+            <c:Callout Margin="0,0,0,8" Severity="{Binding NoticeSeverity}"
+                       Title="{Binding NoticeTitle}" Message="{Binding NoticeMessage}"
+                       IsDismissible="True" DismissCommand="{Binding DismissNoticeCommand}"
+                       IsVisible="{Binding NoticeTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,12,0,0">
-            <Button Command="{Binding RefreshCommand}" Margin="0,0,8,6">
+        <WrapPanel Grid.Row="2" ItemSpacing="8" LineSpacing="8" Margin="0,0,0,12" IsVisible="{Binding HasProfiles}">
+            <Button Classes="accent" Command="{Binding UseInMo2Command}" ToolTip.ShowOnDisabled="True"
+                    ToolTip.Tip="Make Mod Organizer open the selected profile">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="{StaticResource Icon.Refresh}"/>
-                    <TextBlock Text="Refresh"/>
+                    <PathIcon Data="{StaticResource Icon.Check}" />
+                    <TextBlock Text="Use in Mod Organizer" />
                 </StackPanel>
             </Button>
-            <Button Content="Set as selected" Command="{Binding SetSelectedCommand}" Margin="0,0,8,6"/>
-            <Button Content="Delete" Classes="danger" Command="{Binding DeleteSelectedCommand}" Margin="0,0,8,6"/>
+            <Button Command="{Binding StartDuplicateCommand}" ToolTip.ShowOnDisabled="True"
+                    ToolTip.Tip="Make a new profile with the selected one's mods and settings">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource Icon.Copy}" />
+                    <TextBlock Text="Duplicate…" />
+                </StackPanel>
+            </Button>
+            <Button Classes="danger" Command="{Binding DeleteSelectedCommand}" ToolTip.ShowOnDisabled="True"
+                    ToolTip.Tip="{Binding DeleteTip}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource Icon.Trash}" />
+                    <TextBlock Text="Delete…" />
+                </StackPanel>
+            </Button>
+            <Button Classes="ghost" Command="{Binding RefreshCommand}" ToolTip.Tip="Read the profiles from disk again">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource Icon.Refresh}" />
+                    <TextBlock Text="Refresh" />
+                </StackPanel>
+            </Button>
         </WrapPanel>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-            <TextBox Grid.Column="0" Text="{Binding NewProfileName}"
-                     PlaceholderText="New profile name (copies the selected profile)"/>
-            <Button Grid.Column="1" Content="Duplicate" Margin="8,0,0,0"
-                    Command="{Binding DuplicateCommand}"/>
-        </Grid>
+        <!-- Name for the copy, checked as you type -->
+        <Border Grid.Row="3" Classes="card" Padding="16,12" Margin="0,0,0,12" IsVisible="{Binding IsDuplicating}">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="strong" Text="{Binding DuplicateTitle}" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                    <TextBox x:Name="NewNameBox" Text="{Binding NewProfileName}" PlaceholderText="Name of the new profile"
+                             Width="320">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding CreateDuplicateCommand}" />
+                            <KeyBinding Gesture="Escape" Command="{Binding CancelDuplicateCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Classes="accent" Content="Create" Command="{Binding CreateDuplicateCommand}" />
+                    <Button Classes="ghost" Content="Cancel" Command="{Binding CancelDuplicateCommand}" />
+                </WrapPanel>
+                <TextBlock Classes="small danger" TextWrapping="Wrap" Text="{Binding NewProfileNameError}"
+                           IsVisible="{Binding NewProfileNameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </Border>
 
-        <Grid Grid.Row="3">
-            <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"/>
-            <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsHitTestVisible="False" TextAlignment="Center" IsVisible="{Binding !Profiles.Count}"
-                       Text="No MO2 profiles found. Install GAMMA first, then press Refresh."/>
-        </Grid>
+        <Panel Grid.Row="4">
+            <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                     VerticalAlignment="Top" IsVisible="{Binding HasProfiles}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:Mo2ProfileRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,6">
+                            <PathIcon Classes="muted" Data="{StaticResource Icon.Profiles}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="14,0,12,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <Border Classes="pill success" IsVisible="{Binding IsInUse}"
+                                        ToolTip.Tip="Mod Organizer opens this profile">
+                                    <TextBlock Text="IN USE" />
+                                </Border>
+                                <Border Classes="pill amber" IsVisible="{Binding IsGammaTarget}"
+                                        ToolTip.Tip="GAMMA updates install here">
+                                    <TextBlock Text="GAMMA" />
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <TextBlock Classes="mono muted" HorizontalAlignment="Right" Text="{Binding ModsCaption}" />
+                                <TextBlock Classes="mono subtle" HorizontalAlignment="Right" Text="{Binding ModifiedCaption}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <c:EmptyState Icon="{StaticResource Icon.Profiles}" IsVisible="{Binding ShowEmptyState}"
+                          Title="No Mod Organizer profiles yet"
+                          Message="Install GAMMA first. Its profiles show up here.">
+                <c:EmptyState.Action>
+                    <Button Classes="accent" Command="{Binding GoToInstallCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Download}" />
+                            <TextBlock Text="Go to Install" />
+                        </StackPanel>
+                    </Button>
+                </c:EmptyState.Action>
+            </c:EmptyState>
+        </Panel>
     </Grid>
 </UserControl>
