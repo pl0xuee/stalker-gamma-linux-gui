@@ -3,6 +3,98 @@
 All notable changes to this project are documented here. The release workflow publishes the
 matching version's section as the GitHub release notes, so keep the headings as `## vX.Y.Z`.
 
+## v0.3.0
+
+### Added
+- **PLAY page.** The app now opens on PLAY once GAMMA is installed. One button does the next
+  thing: **Install GAMMA**, **Resume install**, **Add to Steam** or **Play** (through Steam, with
+  the Proton you picked). Cards show the installed version, waiting updates, the Steam shortcut
+  and Proton, and disk use, with a warning under 20 GB free. A crash from the last two weeks gets
+  its own card with **Copy for Discord**, and shortcuts open the GAMMA, Anomaly, saves and
+  Proton prefix folders.
+- **Tools page.** Everything for looking after an install in one place:
+  - **Verify Anomaly** and **Verify GAMMA** (missing mods, damaged downloads, a wrong game path
+    in Mod Organizer), with a repair for what they find.
+  - **Backups** of your saves, game settings, MCM settings and mod list: back up now, restore
+    (your current saves are backed up first), keep the last N.
+  - **Find outdated archives** lists downloads this GAMMA no longer uses so you can free up space.
+  - **Create offline archive…** packs the download cache into one file to reinstall from later,
+    or on a PC without internet (Install > Advanced > Install source > Offline archive).
+  - Purge the shader cache and delete ReShade, moved here from Install.
+- **Background update checks.** GAMMA updates are checked every 6 hours and app updates every
+  24 hours, only while nothing else runs. The number waiting shows on the Updates menu entry.
+  Turn it off in Settings.
+- **What's new** on the Updates page lists the GAMMA changes since your install before you apply
+  them. **Back up saves first** makes a backup before an update starts, and an update that
+  stopped part way can be resumed.
+- **ModDB browser clearance.** When Cloudflare blocks ModDB downloads, paste your browser's
+  `cf_clearance` cookie and User-Agent in Settings > Network. They're saved only on this computer,
+  readable only by you, and **Forget** deletes them.
+- **Add to application menu** in Settings puts the AppImage in your launcher (offered once on
+  first start). **Copy diagnostics** copies versions, paths and the end of the log for a bug
+  report, never your ModDB cookie.
+- **Desktop notification** when a long install or update finishes while you're in another window.
+- **Steam page:**
+  - Finds Valve's Proton (Experimental, Hotfix and numbered versions, in every Steam library) as
+    well as GE-Proton and proton-cachyos. **Download GE-Proton** fetches the latest release.
+  - Works with the Flatpak protontricks from your software centre and gives it access to your
+    Steam and GAMMA folders.
+  - **Launch options**: open Mod Organizer or go straight into the game, GameMode, MangoHud, the
+    Proton debug log and your own options, with the exact line Steam will use.
+  - **Repair prerequisites** reinstalls the Windows components without restarting Steam;
+    **Remove from Steam…** takes the shortcut out.
+  - Flatpak or Snap Steam gets the values to enter by hand, each with a Copy button.
+- **Settings page** rebuilt: a profile editor that keeps edits apart until you press **Save**,
+  plus Application (updates, notifications, app menu, diagnostics) and Network sections.
+- **Mods** groups mods under their Mod Organizer separators, each with an on count.
+  **Remove from profile** takes a mod off the list; **Delete files…** deletes its folder and says
+  which other profiles still use it. Nothing is written while Mod Organizer is open.
+- **MO2 Profiles** shows which profile Mod Organizer opens and which one GAMMA updates install
+  into, and duplicates a profile inline.
+
+### Changed
+- **A new look.** Every page uses one design: a full-height side menu with eight entries (PLAY,
+  Install, Steam, Updates, Mods, MO2 Profiles, Tools, Settings), line icons instead of emoji,
+  clear headers, and a status bar with progress, Cancel and a Log button. The activity log is a
+  resizable pane at the bottom that never opens by itself; a dot on Log means there's an error
+  you haven't seen.
+- **Confirmations appear inside the window** over a dimmed page, with focus on the safe choice.
+  Escape or a click outside cancels. They used to open as a separate window that some desktops
+  drew without a border or keyboard focus.
+- The window remembers its size, position and maximised state. Closing it during an install or
+  update asks first and stops the run cleanly. Below 1000 px wide the side menu folds to icons.
+- **Install page**: a one-click card for each state (fresh, resume, running, installed) and a disk
+  check before the run. It needs about 140 GB, warns about NTFS and exFAT drives, and refuses
+  folders that overlap. Your Advanced choices are remembered.
+- **Windows components** now include `d3dcompiler_43`. `quartz` and `dx8vb`, needed by a few
+  mods' videos and old scripts, stay on by default. Untick "Extra compatibility components" on
+  the Steam page to skip `quartz`'s 1.4 GB download. The choice is saved per GAMMA folder and
+  used by the one-click install too.
+- Error messages are plain advice for the page you're on (for example a full disk, a blocked
+  ModDB or a dropped connection), with the details one click away.
+- **Engine updated to stalker-gamma-cli 1.52.0** (from 1.47.0):
+  - Applying an update can leave an installed Mod Organizer alone.
+  - Mod Organizer downloads from fixed release URLs, with a checksum check, and is retried like
+    an addon.
+  - A `gamma/downloads` folder that isn't a link to the cache is linked again.
+  - Without a bundled 7-Zip the app uses the system's 7-Zip 23 or later;
+    `STALKER_GAMMA_7Z_PATH` overrides which one loads.
+  - curl-impersonate 2.3.3 (security release).
+- The app has a new icon, and its Steam artwork is made at Steam's exact sizes. The desktop entry
+  and the new AppStream metainfo use the id `io.github.pl0xuee.StalkerGammaGui`, so software
+  centres can match the app.
+
+### Fixed
+- The download size no longer reads "142 MB of 142 MB" while more is still coming in.
+- A host that can't be resolved (DNS) no longer keeps the install in the 30/60/120 s retry loop.
+- An empty or relative `XDG_CONFIG_HOME` could make the app write its settings into the folder
+  it was started from.
+- A `settings.json` written by a newer CLI keeps the keys this app doesn't know. A damaged one is
+  backed up before it's replaced, and one that can't be read is never overwritten.
+- Two settings saves close together could leave the older one on disk.
+- Pruning old archives keeps every Mod Organizer archive, and the game path check accepts Mod
+  Organizer's paths whether their backslashes are doubled or not.
+
 ## v0.2.0
 
 ### Added

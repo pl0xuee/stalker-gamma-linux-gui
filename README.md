@@ -4,7 +4,7 @@ A desktop app (Avalonia, .NET 10) that downloads, installs, updates and plays
 [S.T.A.L.K.E.R. G.A.M.M.A.](https://stalker-gamma.com) on Linux, without a terminal. It was made
 on Arch/CachyOS; the AppImage runs on other x86_64 distros and on the Steam Deck.
 
-![The Install page: one-click install with Steam setup and auto-resume, advanced options tucked away, per-mod progress](docs/images/install-page.png)
+![The PLAY page: one Play button that launches GAMMA through Steam, folder shortcuts, and the last crash ready to copy for Discord](docs/images/play-page.png)
 
 The install engine is vendored from
 [FaithBeam/stalker-gamma-cli](https://github.com/FaithBeam/stalker-gamma-cli) 1.52.0 (see
@@ -56,7 +56,8 @@ The side menu follows the order you'll use it.
   checksum.
 - Installs the game's Windows components with protontricks: a native install or the Flatpak
   (`com.github.Matoking.protontricks`), which the app gives access to your Steam and GAMMA
-  folders.
+  folders. **Extra compatibility components** (`quartz` and `dx8vb`, for a few mods' videos and
+  old scripts) are on by default; untick them to skip `quartz`'s 1.4 GB download.
 - **Repair prerequisites** reinstalls those components without restarting Steam; **Remove from
   Steam…** takes the shortcut out, optionally with its Proton prefix.
 - **Launch options**: open Mod Organizer or go straight into the game, GameMode, MangoHud and the

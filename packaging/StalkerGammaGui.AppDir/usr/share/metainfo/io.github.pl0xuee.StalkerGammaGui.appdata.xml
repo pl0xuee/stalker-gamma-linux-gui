@@ -27,8 +27,8 @@
   <url type="bugtracker">https://github.com/pl0xuee/stalker-gamma-linux-gui/issues</url>
   <screenshots>
     <screenshot type="default">
-      <caption>The Install page</caption>
-      <image>https://raw.githubusercontent.com/pl0xuee/stalker-gamma-linux-gui/main/docs/images/install-page.png</image>
+      <caption>The PLAY page</caption>
+      <image>https://raw.githubusercontent.com/pl0xuee/stalker-gamma-linux-gui/main/docs/images/play-page.png</image>
     </screenshot>
   </screenshots>
   <categories>
@@ -36,6 +36,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-20">
+      <url type="details">https://github.com/pl0xuee/stalker-gamma-linux-gui/releases/tag/v0.3.0</url>
+    </release>
     <release version="0.2.0" date="2026-12-01">
       <url type="details">https://github.com/pl0xuee/stalker-gamma-linux-gui/releases/tag/v0.2.0</url>
     </release>
