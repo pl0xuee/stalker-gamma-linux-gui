@@ -121,6 +121,22 @@ public sealed record ToolMessage(CalloutSeverity Severity, string Title, string?
     public static ToolMessage Danger(string title, string? message, bool hasDetails = true) => new(CalloutSeverity.Danger, title, message, hasDetails);
 }
 
+/// <summary>
+/// An install or update that didn't finish, and the page that resumes or discards it: Install
+/// for an install, Updates for an update.
+/// </summary>
+public sealed record UnfinishedRun(PageKey Page, string What, string PageName)
+{
+    public static UnfinishedRun For(PendingResume pending) =>
+        pending.Command == ResumeService.UpdateApplyCommand
+            ? new(PageKey.Updates, "An update", "Updates")
+            : new(PageKey.Install, "An install", "Install");
+
+    public string GoText => $"Go to {PageName}";
+
+    public string ResumeFirst => $"Resume or discard it on the {PageName} page first";
+}
+
 /// <summary>Why a tool can't run right now, worded for its disabled button's tooltip.</summary>
 public static class ToolGuards
 {
@@ -393,6 +409,13 @@ public sealed partial class ToolsContext : ObservableObject
     private void ShowDetails() => DetailsRequested?.Invoke();
 
     [RelayCommand]
+    private void OpenPage(PageKey page) => Navigation.Navigate(page);
+
+    /// <summary>The active profile's unfinished install or update, if there is one.</summary>
+    internal UnfinishedRun? Unfinished =>
+        Profile is { } p && Resume.Find(p.Gamma) is { } pending ? UnfinishedRun.For(pending) : null;
+
+    [RelayCommand]
     private void Cancel() => Runner.Cancel();
 
     internal static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(300);
@@ -554,7 +577,7 @@ public sealed partial class VerifyToolsViewModel : ToolSectionViewModel
     [ObservableProperty]
     public partial string? AnomalyFailuresMore { get; private set; }
 
-    /// <summary>Corrupt or missing files that reinstalling Anomaly replaces.</summary>
+    /// <summary>Corrupt or missing files, or a missing checksum list, that reinstalling Anomaly replaces.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ReinstallAnomalyCommand))]
     public partial bool CanReinstallAnomaly { get; private set; }
@@ -566,6 +589,12 @@ public sealed partial class VerifyToolsViewModel : ToolSectionViewModel
 
     [ObservableProperty]
     public partial bool HasHealthRows { get; private set; }
+
+    /// <summary>The repair waits for this unfinished run; the result offers its page.</summary>
+    [ObservableProperty]
+    public partial UnfinishedRun? RepairBlockedBy { get; private set; }
+
+    partial void OnGammaResultChanged(ToolMessage? value) => RepairBlockedBy = null;
 
     /// <summary>The last check found mods, archives or programs that a repair puts back.</summary>
     [ObservableProperty]
@@ -612,6 +641,8 @@ public sealed partial class VerifyToolsViewModel : ToolSectionViewModel
         if (result.Outcome == OperationOutcome.Failed || check is null)
         {
             AnomalyResult = ToolGuards.Failure("Anomaly couldn't be verified", result.Friendly);
+            CanReinstallAnomaly =
+                result.Error is { } error && NetworkErrors.Flatten(error).OfType<AnomalyChecksumsMissingException>().Any();
             return;
         }
         ShowAnomalyResult(check);
@@ -909,12 +940,10 @@ public sealed partial class VerifyToolsViewModel : ToolSectionViewModel
         {
             return;
         }
-        if (Context.Resume.Find(p.Gamma) is not null)
+        if (Context.Unfinished is { } unfinished)
         {
-            GammaResult = ToolMessage.Warning(
-                "An install or update didn't finish",
-                "Resume or discard it on the Install page first, then run the repair."
-            );
+            GammaResult = ToolMessage.Warning($"{unfinished.What} didn't finish", $"{unfinished.ResumeFirst}, then run the repair.");
+            RepairBlockedBy = unfinished;
             return;
         }
 
@@ -1265,13 +1294,11 @@ public sealed record OutdatedRow(OutdatedArchive Archive)
 /// <summary>The DISK SPACE card: what the install takes up, and deleting archives it no longer uses.</summary>
 public sealed partial class DiskToolsViewModel : ToolSectionViewModel
 {
-    public const string ResumePending =
-        "An install or update didn't finish and may still need these archives. Resume or discard it on the Install page first.";
-
     internal DiskToolsViewModel(ToolsContext context, CachePruneService prune)
         : base(context)
     {
         _prune = prune;
+        Usage.CollectionChanged += (_, _) => OnPropertyChanged(nameof(UsageColumns));
         context.Settings.ActiveProfileChanged += () =>
         {
             ClearOutdated();
@@ -1284,19 +1311,33 @@ public sealed partial class DiskToolsViewModel : ToolSectionViewModel
 
     protected override void OnStateChanged()
     {
-        HasResume = Context.Profile is { } p && Context.Resume.Find(p.Gamma) is not null;
+        Unfinished = Context.Unfinished;
         OnPropertyChanged(nameof(FindBlock));
         OnPropertyChanged(nameof(DeleteBlock));
     }
 
     public ObservableCollection<UsageChip> Usage { get; } = [];
 
+    /// <summary>The tiles share the card's width, up to four in a row (more mounts wrap).</summary>
+    public int UsageColumns => Math.Clamp(Usage.Count, 1, MaxUsageColumns);
+
+    private const int MaxUsageColumns = 4;
+
+    /// <summary>An unfinished install or update may still need the archives, so clean-up waits for it.</summary>
     [ObservableProperty]
-    public partial bool HasResume { get; private set; }
+    [NotifyPropertyChangedFor(nameof(HasResume), nameof(ResumePending))]
+    public partial UnfinishedRun? Unfinished { get; private set; }
 
-    public string? FindBlock => HasResume ? ResumePending : Context.ReadingBlock;
+    public bool HasResume => Unfinished is not null;
 
-    public string? DeleteBlock => HasResume ? ResumePending : Context.ChangingBlock;
+    public string? ResumePending => Unfinished is { } u ? PausedText(u) : null;
+
+    internal static string PausedText(UnfinishedRun unfinished) =>
+        $"{unfinished.What} didn't finish and may still need these archives. {unfinished.ResumeFirst}.";
+
+    public string? FindBlock => ResumePending ?? Context.ReadingBlock;
+
+    public string? DeleteBlock => ResumePending ?? Context.ChangingBlock;
 
     public ObservableCollection<OutdatedRow> Outdated { get; } = [];
 

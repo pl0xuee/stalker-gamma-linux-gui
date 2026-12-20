@@ -95,4 +95,24 @@ public class ToolsViewModelTests
         Assert.False(low.IsFreeOk);
         Assert.True(low.IsFreeLow);
     }
+
+    [Fact]
+    public void UnfinishedRun_SendsAnUpdateToUpdates_AndAnInstallToInstall()
+    {
+        var update = UnfinishedRun.For(new PendingResume(ResumeService.UpdateApplyCommand, "/g/.resume"));
+        var install = UnfinishedRun.For(new PendingResume(ResumeService.FullInstallCommand, "/g/.resume"));
+
+        Assert.Equal(PageKey.Updates, update.Page);
+        Assert.Equal("Go to Updates", update.GoText);
+        Assert.Equal(
+            "An update didn't finish and may still need these archives. Resume or discard it on the Updates page first.",
+            DiskToolsViewModel.PausedText(update)
+        );
+        Assert.Equal(PageKey.Install, install.Page);
+        Assert.Equal("Go to Install", install.GoText);
+        Assert.Equal(
+            "An install didn't finish and may still need these archives. Resume or discard it on the Install page first.",
+            DiskToolsViewModel.PausedText(install)
+        );
+    }
 }

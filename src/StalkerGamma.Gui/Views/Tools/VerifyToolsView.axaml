@@ -109,6 +109,10 @@
                                     Command="{Binding RepairCommand}"
                                     IsVisible="{Binding CanRepair}"
                                     ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True"/>
+                            <Button Content="{Binding RepairBlockedBy.GoText, FallbackValue=''}"
+                                    Command="{Binding Context.OpenPageCommand}"
+                                    CommandParameter="{Binding RepairBlockedBy.Page, FallbackValue={x:Null}}"
+                                    IsVisible="{Binding RepairBlockedBy, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                         </StackPanel>
                     </c:Callout.Actions>
                 </c:Callout>

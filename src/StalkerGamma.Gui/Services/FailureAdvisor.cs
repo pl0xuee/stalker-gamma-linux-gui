@@ -160,6 +160,17 @@ public static class FailureAdvisor
                 CanResume: true
             );
         }
+        if (chain.OfType<AnomalyChecksumsMissingException>().FirstOrDefault() is { } checksums)
+        {
+            return new UserFacingError(
+                FailureKind.Unknown,
+                "Anomaly's checksum list is missing",
+                checksums.Message,
+                detail,
+                null,
+                CanResume: false
+            );
+        }
         return new UserFacingError(
             FailureKind.Unknown,
             "Something went wrong",

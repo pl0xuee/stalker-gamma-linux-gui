@@ -14,16 +14,17 @@
             <ItemsControl ItemsSource="{Binding Usage}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <WrapPanel ItemSpacing="8" LineSpacing="8"/>
+                        <UniformGrid Columns="{Binding UsageColumns}" ColumnSpacing="8" RowSpacing="8"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:UsageChip">
                         <Border Background="{StaticResource Brush.Inset}" BorderBrush="{StaticResource Brush.Hairline}"
                                 BorderThickness="1" CornerRadius="{StaticResource Radius.Control}"
-                                Padding="14,10" MinWidth="148">
+                                Padding="14,10">
                             <StackPanel Spacing="2">
-                                <TextBlock Classes="caption muted" Text="{Binding Label}"/>
+                                <TextBlock Classes="caption muted" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding Label}" ToolTip.Tip="{Binding Label}"/>
                                 <TextBlock Classes="mono" FontSize="{StaticResource FontSize.Large}"
                                            Classes.success="{Binding IsFreeOk}" Classes.danger="{Binding IsFreeLow}"
                                            Text="{Binding Value}"/>
@@ -53,7 +54,13 @@
 
             <c:Callout Severity="Warning" IsVisible="{Binding HasResume}"
                        Title="Clean-up is paused"
-                       Message="{x:Static vm:DiskToolsViewModel.ResumePending}"/>
+                       Message="{Binding ResumePending}">
+                <c:Callout.Actions>
+                    <Button Content="{Binding Unfinished.GoText, FallbackValue=''}"
+                            Command="{Binding Context.OpenPageCommand}"
+                            CommandParameter="{Binding Unfinished.Page, FallbackValue={x:Null}}"/>
+                </c:Callout.Actions>
+            </c:Callout>
 
             <c:Callout Severity="{Binding Result.Severity, FallbackValue=Info}"
                        Title="{Binding Result.Title}"

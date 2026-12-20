@@ -11,6 +11,7 @@ using Stalker.Gamma.GammaInstallerServices;
 using Stalker.Gamma.GammaInstallerServices.SpecialRepos;
 using Stalker.Gamma.Services;
 using Stalker.Gamma.Utilities;
+using StalkerGamma.Gui.Services.Desktop;
 
 namespace StalkerGamma.Gui.Services;
 
@@ -83,6 +84,13 @@ public sealed record AnomalyCheckResult(
 /// and delete ReShade. The check is ported from stalker-gamma-cli 1.52.0
 /// (Commands/Anomaly.cs and Utilities/AnomalyChecksumUtility.cs).
 /// </summary>
+/// <summary>Anomaly's tools/checksums.md5 is gone; reinstalling Anomaly puts it back.</summary>
+public sealed class AnomalyChecksumsMissingException(string path)
+    : FileNotFoundException(
+        $"{DisplayPath.Tilde(path)} is missing, so Anomaly's files can't be checked. Reinstall Anomaly to get it back.",
+        path
+    );
+
 public class AnomalyService
 {
     /// <summary>
@@ -107,7 +115,7 @@ public class AnomalyService
     /// <param name="branch">The Stalker_GAMMA branch the profile installs.</param>
     /// <param name="onProgress">Fraction of the files checked, 0 to 1, from a worker thread.</param>
     /// <exception cref="DirectoryNotFoundException">The Anomaly folder doesn't exist.</exception>
-    /// <exception cref="FileNotFoundException">Anomaly's checksum list is missing.</exception>
+    /// <exception cref="AnomalyChecksumsMissingException">Anomaly's checksum list is missing.</exception>
     /// <exception cref="InvalidDataException">The checksum list has no checksums in it.</exception>
     public async Task<AnomalyCheckResult> CheckAsync(
         string anomaly,
@@ -124,10 +132,7 @@ public class AnomalyService
         var checksumsPath = GetChecksumsPath(anomaly);
         if (!File.Exists(checksumsPath))
         {
-            throw new FileNotFoundException(
-                $"Anomaly's checksum list {checksumsPath} is missing, so its files can't be checked. Reinstall Anomaly to get it back.",
-                checksumsPath
-            );
+            throw new AnomalyChecksumsMissingException(checksumsPath);
         }
 
         var list = Parse(anomaly, await File.ReadAllLinesAsync(checksumsPath, cancellationToken));

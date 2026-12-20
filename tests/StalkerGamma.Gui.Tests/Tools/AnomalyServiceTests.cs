@@ -158,7 +158,7 @@ public class AnomalyServiceTests : IDisposable
     {
         Directory.CreateDirectory(Anomaly);
 
-        var e = await Assert.ThrowsAsync<FileNotFoundException>(() => _service.CheckAsync(Anomaly, cancellationToken: TestContext.Current.CancellationToken));
+        var e = await Assert.ThrowsAsync<AnomalyChecksumsMissingException>(() => _service.CheckAsync(Anomaly, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("Reinstall Anomaly", e.Message, StringComparison.Ordinal);
     }

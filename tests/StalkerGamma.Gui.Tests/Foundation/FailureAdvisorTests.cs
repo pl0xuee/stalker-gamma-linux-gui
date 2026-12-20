@@ -161,4 +161,17 @@ public class FailureAdvisorTests
     {
         Assert.Equal("No details were given.", Describe(new FormatException(" ")).Message);
     }
+
+    [Fact]
+    public void MissingAnomalyChecksums_SaysWhichFileAndHowToGetItBack()
+    {
+        var path = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Games", "Anomaly", "tools", "checksums.md5");
+
+        var friendly = Describe(new AggregateException(new AnomalyChecksumsMissingException(path)));
+
+        Assert.Equal("Anomaly's checksum list is missing", friendly.Title);
+        Assert.StartsWith("~/Games/Anomaly/tools/checksums.md5 is missing", friendly.Message, StringComparison.Ordinal);
+        Assert.Contains("Reinstall Anomaly", friendly.Message, StringComparison.Ordinal);
+        Assert.False(friendly.CanResume);
+    }
 }
