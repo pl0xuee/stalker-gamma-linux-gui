@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:st="using:StalkerGamma.Gui.Views.Steam"
+             x:Class="StalkerGamma.Gui.Views.Steam.RequirementRowView"
+             x:DataType="st:RequirementRowView"
+             x:Name="Root">
+    <Grid ColumnDefinitions="28,*" Margin="0,12">
+        <c:StatusIcon State="{Binding #Root.Row.State}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0"/>
+        <StackPanel Grid.Column="1" Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Classes="strong" Text="{Binding #Root.Row.Name}"/>
+                    <TextBlock Classes="small muted" Text="{Binding #Root.Row.Detail}" TextWrapping="Wrap"
+                               IsVisible="{Binding #Root.Row.Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+                <ContentPresenter Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center"
+                                  Content="{Binding #Root.Accessory}"
+                                  IsVisible="{Binding #Root.Accessory, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </Grid>
+            <st:CopyField Value="{Binding #Root.Row.FixCommand}"
+                          IsVisible="{Binding #Root.Row.FixCommand, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Button Classes="small" HorizontalAlignment="Left" Command="{Binding #Root.Row.FixAction}"
+                    IsVisible="{Binding #Root.Row.FixAction, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding #Root.Row.FixActionText}"/>
+                    <PathIcon Classes="small" Data="{StaticResource Icon.ArrowRight}"/>
+                </StackPanel>
+            </Button>
+            <ContentPresenter Content="{Binding #Root.Footer}"
+                              IsVisible="{Binding #Root.Footer, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

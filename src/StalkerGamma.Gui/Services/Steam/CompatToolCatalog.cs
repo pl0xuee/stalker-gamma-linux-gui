@@ -6,74 +6,46 @@ using System.Text.RegularExpressions;
 
 namespace StalkerGamma.Gui.Services.Steam;
 
-public sealed record CompatTool(string InternalName, string DisplayName, string Directory)
+/// <param name="InternalName">The name Steam's CompatToolMapping uses, e.g. "GE-Proton10-4" or "proton_9".</param>
+/// <param name="IsValve">Valve's Proton, installed as a tool in a Steam library.</param>
+public sealed record CompatTool(string InternalName, string DisplayName, string Directory, bool IsValve = false)
 {
     public string ProtonBinary => Path.Join(Directory, "proton");
+
     public override string ToString() => DisplayName;
 }
 
 /// <summary>
-/// Scans compatibilitytools.d directories for installed Proton builds and ranks them:
-/// newest proton-cachyos* first, then newest GE-Proton*, then anything else.
+/// Finds installed Proton builds: custom ones in compatibilitytools.d folders (GE-Proton,
+/// proton-cachyos) and Valve's Proton in every Steam library. Ranked best first: newest
+/// proton-cachyos, newest GE-Proton, Proton Experimental, numbered Valve Proton newest first,
+/// then anything else.
 /// </summary>
 public partial class CompatToolCatalog
 {
+    public CompatToolCatalog()
+        : this(null) { }
+
+    /// <param name="extraRoots">
+    /// compatibilitytools.d folders searched besides the Steam folder's own; null for the
+    /// system-wide ones and $STEAM_EXTRA_COMPAT_TOOLS_PATHS.
+    /// </param>
+    public CompatToolCatalog(IEnumerable<string>? extraRoots) =>
+        _extraRoots = extraRoots?.ToList() ?? DefaultRoots();
+
     public List<CompatTool> Scan(string? steamRoot)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        List<string> dirs =
-        [
-            Path.Join(home, ".steam", "root", "compatibilitytools.d"),
-            "/usr/share/steam/compatibilitytools.d",
-        ];
+        var roots = new List<string>();
         if (steamRoot is not null)
         {
-            dirs.Add(Path.Join(steamRoot, "compatibilitytools.d"));
+            roots.Add(Path.Join(steamRoot, "compatibilitytools.d"));
         }
+        roots.AddRange(_extraRoots);
 
-        var tools = new List<CompatTool>();
-        foreach (var dir in dirs.Distinct().Where(System.IO.Directory.Exists))
+        var tools = roots.Distinct().SelectMany(ScanCustomRoot).ToList();
+        if (steamRoot is not null)
         {
-            string[] toolDirs;
-            try
-            {
-                toolDirs = System.IO.Directory.GetDirectories(dir);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                continue; // e.g. a root-owned 0700 dir under /usr/share
-            }
-            foreach (var toolDir in toolDirs)
-            {
-                var vdf = Path.Join(toolDir, "compatibilitytool.vdf");
-                if (!File.Exists(vdf) || !File.Exists(Path.Join(toolDir, "proton")))
-                {
-                    continue;
-                }
-                string text;
-                try
-                {
-                    text = File.ReadAllText(vdf);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    continue;
-                }
-                // First key inside "compat_tools" is the internal name Steam uses in CompatToolMapping.
-                var nameMatch = InternalNameRx().Match(text);
-                var displayMatch = DisplayNameRx().Match(text);
-                if (!nameMatch.Success)
-                {
-                    continue;
-                }
-                tools.Add(
-                    new CompatTool(
-                        nameMatch.Groups["name"].Value,
-                        displayMatch.Success ? displayMatch.Groups["dn"].Value : nameMatch.Groups["name"].Value,
-                        toolDir
-                    )
-                );
-            }
+            tools.AddRange(LibraryFolders(steamRoot).SelectMany(ScanLibrary));
         }
         return tools
             .DistinctBy(t => t.InternalName)
@@ -84,10 +56,132 @@ public partial class CompatToolCatalog
 
     public CompatTool? PickBest(List<CompatTool> tools) => tools.FirstOrDefault();
 
+    /// <summary>
+    /// Steam's internal name for a Valve Proton folder: "Proton - Experimental" is
+    /// proton_experimental, "Proton Hotfix" proton_hotfix, and "Proton 6.3" proton_63, but a
+    /// .0 release drops its minor ("Proton 9.0" is proton_9). Null for anything else.
+    /// </summary>
+    internal static string? ValveInternalName(string folderName)
+    {
+        if (folderName.Equals("Proton - Experimental", StringComparison.OrdinalIgnoreCase))
+        {
+            return "proton_experimental";
+        }
+        if (folderName.Equals("Proton Hotfix", StringComparison.OrdinalIgnoreCase))
+        {
+            return "proton_hotfix";
+        }
+        var m = ValveVersionRx().Match(folderName);
+        if (!m.Success)
+        {
+            return null;
+        }
+        var minor = m.Groups["minor"].Value;
+        return minor is "" or "0" ? $"proton_{m.Groups["major"].Value}" : $"proton_{m.Groups["major"].Value}{minor}";
+    }
+
+    private static List<string> DefaultRoots()
+    {
+        var home = HostCommands.Home();
+        List<string> roots =
+        [
+            Path.Join(home, ".steam", "root", "compatibilitytools.d"),
+            "/usr/share/steam/compatibilitytools.d",
+            "/usr/local/share/steam/compatibilitytools.d",
+        ];
+        roots.AddRange(
+            (Environment.GetEnvironmentVariable("STEAM_EXTRA_COMPAT_TOOLS_PATHS") ?? "").Split(
+                ':',
+                StringSplitOptions.RemoveEmptyEntries
+            )
+        );
+        return roots;
+    }
+
+    private static IEnumerable<CompatTool> ScanCustomRoot(string root)
+    {
+        foreach (var toolDir in SubDirectories(root))
+        {
+            var vdf = Path.Join(toolDir, "compatibilitytool.vdf");
+            if (!File.Exists(vdf) || !File.Exists(Path.Join(toolDir, "proton")))
+            {
+                continue;
+            }
+            Dictionary<string, object>? tools;
+            try
+            {
+                tools = TextVdf.Map(TextVdf.Parse(File.ReadAllText(vdf)), "compatibilitytools", "compat_tools");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                continue;
+            }
+            // The first key inside compat_tools is the name CompatToolMapping uses.
+            if (tools?.FirstOrDefault() is not { Key: { } name, Value: Dictionary<string, object> tool })
+            {
+                continue;
+            }
+            yield return new CompatTool(name, TextVdf.Str(tool, "display_name") ?? name, toolDir);
+        }
+    }
+
+    private static IEnumerable<CompatTool> ScanLibrary(string library)
+    {
+        foreach (var dir in SubDirectories(Path.Join(library, "steamapps", "common")))
+        {
+            var folder = Path.GetFileName(dir);
+            if (
+                ValveInternalName(folder) is { } name
+                && File.Exists(Path.Join(dir, "proton"))
+                && File.Exists(Path.Join(dir, "toolmanifest.vdf"))
+            )
+            {
+                yield return new CompatTool(name, folder, dir, IsValve: true);
+            }
+        }
+    }
+
+    /// <summary>The Steam folder and every library listed in its libraryfolders.vdf.</summary>
+    internal static IEnumerable<string> LibraryFolders(string steamRoot)
+    {
+        var libraries = new List<string> { steamRoot };
+        try
+        {
+            var vdf = TextVdf.Parse(File.ReadAllText(Path.Join(steamRoot, "steamapps", "libraryfolders.vdf")));
+            if (TextVdf.Map(vdf, "libraryfolders") is { } folders)
+            {
+                libraries.AddRange(
+                    folders.Values.OfType<Dictionary<string, object>>().Select(f => TextVdf.Str(f, "path")).OfType<string>()
+                );
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // No other libraries known; the Steam folder's own still counts.
+        }
+        return libraries.Select(p => Path.TrimEndingDirectorySeparator(p)).Distinct();
+    }
+
+    private static string[] SubDirectories(string dir)
+    {
+        try
+        {
+            return System.IO.Directory.Exists(dir) ? System.IO.Directory.GetDirectories(dir) : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return []; // e.g. a root-owned 0700 folder under /usr/share, or an unmounted library
+        }
+    }
+
     private static int Rank(CompatTool t) =>
-        t.InternalName.StartsWith("proton-cachyos", StringComparison.OrdinalIgnoreCase) ? 0
-        : t.InternalName.StartsWith("GE-Proton", StringComparison.OrdinalIgnoreCase) ? 1
-        : 2;
+        t.InternalName.Contains("cachyos", StringComparison.OrdinalIgnoreCase) ? 0
+        : t.InternalName.StartsWith("GE-Proton", StringComparison.OrdinalIgnoreCase)
+            || t.InternalName.Contains("-GE-", StringComparison.OrdinalIgnoreCase)
+            ? 1
+        : t is { IsValve: true, InternalName: "proton_experimental" } ? 2
+        : t.IsValve && ValveVersionRx().IsMatch(t.DisplayName) ? 3
+        : 4;
 
     // long, and clamp on overflow: a date-stamped build (GE-Proton-20250101120000) exceeds
     // int range and would otherwise throw OverflowException, crashing the Steam page.
@@ -118,11 +212,10 @@ public partial class CompatToolCatalog
         }
     }
 
-    [GeneratedRegex("\"compat_tools\"\\s*\\{\\s*\"(?<name>[^\"]+)\"", RegexOptions.Singleline)]
-    private static partial Regex InternalNameRx();
+    private readonly List<string> _extraRoots;
 
-    [GeneratedRegex("\"display_name\"\\s+\"(?<dn>[^\"]+)\"")]
-    private static partial Regex DisplayNameRx();
+    [GeneratedRegex(@"^Proton (?<major>\d+)(?:\.(?<minor>\d+))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex ValveVersionRx();
 
     [GeneratedRegex(@"\d+")]
     private static partial Regex NumberRx();

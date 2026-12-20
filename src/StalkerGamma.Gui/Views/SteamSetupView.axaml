@@ -1,86 +1,485 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
-             xmlns:v="using:StalkerGamma.Gui.Views"
              xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:st="using:StalkerGamma.Gui.Views.Steam"
+             xmlns:steam="using:StalkerGamma.Gui.Services.Steam"
              x:Class="StalkerGamma.Gui.Views.SteamSetupView"
              x:DataType="vm:SteamSetupViewModel">
-    <ScrollViewer>
-        <StackPanel Spacing="14">
-            <StackPanel Spacing="2">
-                <TextBlock Classes="eyebrow" Text="LAUNCH INTEGRATION"/>
-                <TextBlock Classes="display" Text="Steam"/>
-                <TextBlock Classes="small muted" Margin="0,4,0,0" TextWrapping="Wrap"
-                           Text="Adds a Steam shortcut for Mod Organizer 2, sets Proton, creates the prefix and installs prerequisites via protontricks."/>
+    <UserControl.Styles>
+        <!-- Stepper: the line between two steps turns green once the upper one is done -->
+        <Style Selector="Border.connector">
+            <Setter Property="Width" Value="2"/>
+            <Setter Property="MinHeight" Value="10"/>
+            <Setter Property="Margin" Value="0,4"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{StaticResource Brush.Hairline}"/>
+        </Style>
+        <Style Selector="Border.connector.done">
+            <Setter Property="Background" Value="{StaticResource Brush.SuccessEdge}"/>
+        </Style>
+        <Style Selector="Border.step-number">
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="{StaticResource Brush.AmberTint}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.AmberEdge}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style Selector="Border.step-number > TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Amber}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+        <c:PageHeader Eyebrow="STEAM" Title="Steam &amp; Proton"
+                      Description="Adds GAMMA to your Steam library so you can press Play there. Uses Proton and restarts Steam once while it works.">
+            <c:PageHeader.Actions>
+                <Button Command="{Binding CheckCommand}" IsVisible="{Binding HasProfile}" IsEnabled="{Binding CanEdit}"
+                        ToolTip.Tip="Look for Steam, Proton and protontricks again">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Refresh}"/>
+                        <TextBlock Text="Check again"/>
+                    </StackPanel>
+                </Button>
+            </c:PageHeader.Actions>
+        </c:PageHeader>
+
+        <Panel Grid.Row="1">
+            <c:EmptyState Icon="{StaticResource Icon.Steam}" IsVisible="{Binding !HasProfile}"
+                          Title="Install GAMMA first"
+                          Message="Steam setup adds your GAMMA install to Steam. Install it, then come back here.">
+                <c:EmptyState.Action>
+                    <Button Classes="accent" Command="{Binding OpenInstallCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Download}"/>
+                            <TextBlock Text="Install GAMMA"/>
+                        </StackPanel>
+                    </Button>
+                </c:EmptyState.Action>
+            </c:EmptyState>
+
+            <StackPanel IsVisible="{Binding ShowLoading}" Orientation="Horizontal" Spacing="12"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <c:StatusIcon State="Running" Width="20" Height="20"/>
+                <TextBlock Classes="body muted" Text="Checking Steam, Proton and protontricks…" VerticalAlignment="Center"/>
             </StackPanel>
 
-            <!-- Requirements -->
-            <Border Classes="card">
-                <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Classes="eyebrow" Text="REQUIREMENTS" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Classes="small" Command="{Binding PreflightCommand}"
-                                IsEnabled="{Binding !Runner.IsBusy}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <PathIcon Classes="small" Data="{StaticResource Icon.Refresh}"/>
-                                <TextBlock Text="Check again"/>
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                    <TextBlock Text="{Binding PreflightText}" TextWrapping="Wrap" Classes="mono muted"/>
-                </StackPanel>
-            </Border>
+            <ScrollViewer IsVisible="{Binding ShowContent}">
+                <StackPanel Spacing="16" Margin="0,0,14,8">
 
-            <!-- Setup -->
-            <c:HeroCard>
-                    <StackPanel Spacing="10">
-                        <WrapPanel>
-                            <StackPanel Spacing="4" Margin="0,0,14,8">
-                                <TextBlock Classes="caption muted" Text="Shortcut name"/>
-                                <TextBox Text="{Binding AppName}" Width="220"/>
-                            </StackPanel>
-                            <StackPanel Spacing="4" Margin="0,0,14,8">
-                                <TextBlock Classes="caption muted" Text="Proton"/>
-                                <ComboBox ItemsSource="{Binding CompatTools}" SelectedItem="{Binding SelectedTool}"
-                                          MinWidth="280"/>
-                            </StackPanel>
-                        </WrapPanel>
-                        <WrapPanel>
-                            <CheckBox Content="I understand Steam will be closed and restarted"
-                                      IsChecked="{Binding ConfirmRestart}" Margin="0,0,16,0"/>
-                            <Button Classes="accent large"
-                                    Command="{Binding RunSetupCommand}" IsEnabled="{Binding CanRunSetup}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <PathIcon Data="{StaticResource Icon.Steam}"/>
-                                    <TextBlock Text="Run Steam setup"/>
-                                </StackPanel>
-                            </Button>
-                        </WrapPanel>
-                    </StackPanel>
-            </c:HeroCard>
-
-            <!-- Progress -->
-            <Border Classes="card">
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="eyebrow" Text="STEPS"/>
-                    <ItemsControl ItemsSource="{Binding Steps}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SetupStep">
-                                <Grid ColumnDefinitions="28,*" Margin="0,3">
-                                    <c:StatusIcon Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                  Margin="0,2,0,0"
-                                                  State="{Binding Status, Converter={x:Static v:SteamSetupView.StepState}}"/>
-                                    <StackPanel Grid.Column="1" Spacing="1">
-                                        <TextBlock Text="{Binding Name}"/>
-                                        <TextBlock Text="{Binding Detail}" Classes="caption muted" TextWrapping="Wrap"
-                                                   IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <!-- Results and what's in the way -->
+                    <c:Callout Severity="Danger" IsVisible="{Binding HasFailure}"
+                               Title="{Binding FailureTitle}" Message="{Binding FailureMessage}"
+                               IsDismissible="True" DismissCommand="{Binding DismissFailureCommand}">
+                        <c:Callout.Actions>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="small" Content="Show details" Command="{Binding ShowLogCommand}"/>
+                                <Button Classes="small ghost" Command="{Binding CopyFailureCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Classes="small" Data="{StaticResource Icon.Copy}"/>
+                                        <TextBlock Text="Copy details"/>
                                     </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </c:Callout.Actions>
+                    </c:Callout>
+                    <c:Callout Severity="Success" IsVisible="{Binding HasSuccess}"
+                               Title="{Binding SuccessTitle}" Message="{Binding SuccessMessage}"
+                               IsDismissible="True" DismissCommand="{Binding DismissSuccessCommand}"/>
+                    <c:Callout Severity="Warning" IsVisible="{Binding HasWarnings}"
+                               Title="One thing needs a look" Message="{Binding WarningsText}"/>
+                    <c:Callout Severity="Warning" IsVisible="{Binding HasBlockers}"
+                               Title="Steam setup can't run right now" Message="{Binding BlockersText}"/>
+
+                    <!-- What Steam has now, and the actions -->
+                    <c:HeroCard>
+                        <StackPanel Spacing="16">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Classes="large" Classes.amber="{Binding InSteam}" Classes.subtle="{Binding !InSteam}"
+                                          Data="{StaticResource Icon.Steam}" VerticalAlignment="Top" Margin="0,16,16,0"/>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="eyebrow" Text="CURRENT SETUP"/>
+                                    <WrapPanel>
+                                        <TextBlock Classes="title" Text="{Binding SetupTitle}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <Border Classes="chip" IsVisible="{Binding AppIdText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                            <TextBlock Text="{Binding AppIdText}"/>
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock Classes="small muted" Text="{Binding SetupSubtitle}" TextWrapping="Wrap"
+                                               IsVisible="{Binding SetupSubtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid IsVisible="{Binding ShowSetupDetails}" ColumnDefinitions="112,*"
+                                  RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" Margin="40,0,0,0">
+                                <TextBlock Classes="label" Text="Starts"/>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="mono" Text="{Binding TargetText}" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding TargetFull}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6"
+                                                IsVisible="{Binding TargetWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}"/>
+                                        <TextBlock Classes="caption amber" Text="{Binding TargetWarning}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1" Classes="label" Text="Proton"/>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="small" Text="{Binding MappedToolText}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6"
+                                                IsVisible="{Binding ToolWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}"/>
+                                        <TextBlock Classes="caption amber" Text="{Binding ToolWarning}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="2" Classes="label" Text="Proton prefix"/>
+                                <Border Grid.Row="2" Grid.Column="1" Classes="chip" HorizontalAlignment="Left"
+                                        Classes.success="{Binding PrefixReady}" Classes.amber="{Binding !PrefixReady}">
+                                    <TextBlock Text="{Binding PrefixText}"/>
+                                </Border>
+
+                                <TextBlock Grid.Row="3" Classes="label" Text="Prerequisites" Margin="0,6,0,0"/>
+                                <WrapPanel Grid.Row="3" Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,12,0" VerticalAlignment="Center">
+                                        <c:StatusIcon State="{Binding ComponentsState}"/>
+                                        <TextBlock Classes="small" Text="{Binding ComponentsText}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Button Classes="ghost small" Command="{Binding VerifyCommand}" IsEnabled="{Binding CanEdit}"
+                                            ToolTip.Tip="Read the prefix again to see which components are in it">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Classes="small" Data="{StaticResource Icon.Shield}"/>
+                                            <TextBlock Text="Verify"/>
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                            </Grid>
+
+                            <StackPanel Spacing="12" IsVisible="{Binding ShowActions}">
+                                <Border Classes="divider"/>
+                                <CheckBox IsChecked="{Binding ExtraComponents}" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Classes="small" Text="Extra compatibility components" TextWrapping="Wrap"/>
+                                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                   Text="quartz and dx8vb, for a few mods' videos and old scripts. quartz downloads about 1.4 GB once."/>
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding RestartNeeded}"
+                                          IsEnabled="{Binding CanEdit}">
+                                    <TextBlock Classes="small" TextWrapping="Wrap"
+                                               Text="Close Steam and open it again while this runs"/>
+                                </CheckBox>
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <WrapPanel>
+                                        <Button Classes="accent large" Margin="0,0,8,8"
+                                                Command="{Binding SetupCommand}" IsEnabled="{Binding CanSetup}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Steam}"/>
+                                                <TextBlock Text="{Binding SetupButtonText}"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="large" Margin="0,0,8,8" IsVisible="{Binding InSteam}"
+                                                Command="{Binding RepairCommand}" IsEnabled="{Binding CanRepair}"
+                                                ToolTip.Tip="Create the Proton prefix if it's missing and install missing Windows components. Steam keeps running.">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource Icon.Wrench}"/>
+                                                <TextBlock Text="Repair prerequisites"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                    <Button Grid.Column="1" Classes="danger large" Margin="8,0,0,8" VerticalAlignment="Top"
+                                            IsVisible="{Binding InSteam}"
+                                            Command="{Binding AskRemoveCommand}" IsEnabled="{Binding CanRemove}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource Icon.Trash}"/>
+                                            <TextBlock Text="Remove from Steam…"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                <TextBlock Classes="caption muted" Text="{Binding ActionHint}" Margin="0,-8,0,0"
+                                           IsVisible="{Binding ActionHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                                <Border IsVisible="{Binding IsConfirmingRemove}" Padding="16"
+                                        Background="{StaticResource Brush.DangerTint}" BorderBrush="{StaticResource Brush.DangerEdge}"
+                                        BorderThickness="1" CornerRadius="{StaticResource Radius.Control}">
+                                    <StackPanel Spacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="strong danger" Text="Remove GAMMA from Steam?"/>
+                                            <TextBlock Classes="small" TextWrapping="Wrap"
+                                                       Text="The shortcut, its Proton setting and its artwork go. Steam closes and opens again if it's running. Your GAMMA install stays as it is."/>
+                                        </StackPanel>
+                                        <CheckBox IsChecked="{Binding DeletePrefix}" IsVisible="{Binding PrefixReady}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Classes="small" Text="{Binding DeletePrefixText}"/>
+                                                <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                           Text="It holds the Windows components. Adding GAMMA to Steam again makes a new one."/>
+                                            </StackPanel>
+                                        </CheckBox>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                            <Button Content="Cancel" Command="{Binding CancelRemoveCommand}"/>
+                                            <Button Classes="danger" Command="{Binding RemoveCommand}" IsEnabled="{Binding CanRemove}">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <PathIcon Data="{StaticResource Icon.Trash}"/>
+                                                    <TextBlock Text="Remove from Steam"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </c:HeroCard>
+
+                    <!-- The run's steps -->
+                    <Border Classes="card" IsVisible="{Binding ShowSteps}">
+                        <StackPanel Spacing="16">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="eyebrow" Text="{Binding StepsTitle}" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="small" Content="Cancel"
+                                        Command="{Binding CancelCommand}" IsVisible="{Binding IsRunningSteps}"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Steps}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SetupStep">
+                                        <Grid ColumnDefinitions="24,*" RowDefinitions="Auto,*">
+                                            <c:StatusIcon State="{Binding State}" Width="18" Height="18"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                                            <Border Grid.Row="1" Classes="connector" Classes.done="{Binding IsDone}"
+                                                    IsVisible="{Binding !IsLast}"/>
+                                            <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Margin="12,0,0,0">
+                                                <TextBlock Classes="body" Classes.amber="{Binding IsRunning}" Text="{Binding Name}"/>
+                                                <TextBlock Classes="caption muted" Text="{Binding Detail}" TextWrapping="Wrap"
+                                                           IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <Panel Height="14" IsVisible="{Binding !IsLast}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Flatpak and Snap Steam: the same setup, by hand -->
+                    <Border Classes="card" IsVisible="{Binding IsManual}">
+                        <StackPanel Spacing="20">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="title" Text="Set it up by hand"/>
+                                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                           Text="This Steam runs in a sandbox the app can't change. These steps do what Add to Steam does."/>
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="34,*" IsVisible="{Binding IsFlatpak}">
+                                <Border Classes="step-number"><TextBlock Text="1"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBlock Classes="strong" Text="Let Steam see your GAMMA folders"/>
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                               Text="Run this in a terminal, then restart Steam."/>
+                                    <st:CopyField Value="{Binding ManualOverride}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="34,*">
+                                <Border Classes="step-number"><TextBlock Text="{Binding ManualAddNumber}"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBlock Classes="strong" Text="Add the shortcut"/>
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                               Text="In Steam, open Games, then Add a Non-Steam Game to My Library. Press Browse and pick ModOrganizer.exe. Then open the shortcut's Properties and set these:"/>
+                                    <st:CopyField Label="Target" Value="{Binding ManualTarget}"/>
+                                    <st:CopyField Label="Start in" Value="{Binding ManualStartIn}"/>
+                                    <st:CopyField Label="Launch options" Value="{Binding LaunchLineText}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="34,*">
+                                <Border Classes="step-number"><TextBlock Text="{Binding ManualProtonNumber}"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBlock Classes="strong" Text="Pick Proton"/>
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                               Text="Under Compatibility, tick Force the use of a specific Steam Play compatibility tool and pick this one:"/>
+                                    <st:CopyField Value="{Binding ManualProton}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="34,*">
+                                <Border Classes="step-number"><TextBlock Text="{Binding ManualComponentsNumber}"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="8">
+                                    <TextBlock Classes="strong" Text="Install the Windows components"/>
+                                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                               Text="Press Play once so Proton makes its prefix, close Mod Organizer, then run this in a terminal. It takes a while."/>
+                                    <st:CopyField Value="{Binding ManualProtontricks}"
+                                                  IsVisible="{Binding ManualProtontricks, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6"
+                                                IsVisible="{Binding ManualProtontricks, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Info}"/>
+                                        <TextBlock Classes="caption amber" TextWrapping="Wrap"
+                                                   Text="Add the shortcut first, then press Check again to get the command."/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Requirements -->
+                    <Border Classes="card">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                                <TextBlock Classes="title" Text="Requirements" VerticalAlignment="Center"/>
+                                <Border Grid.Column="1" Classes="pill" Classes.success="{Binding AllReady}"
+                                        Classes.amber="{Binding !AllReady}">
+                                    <TextBlock Text="{Binding ReadyText}"/>
+                                </Border>
+                            </Grid>
+
+                            <st:RequirementRowView Row="{Binding SteamRow}"/>
+                            <Border Classes="divider"/>
+                            <st:RequirementRowView Row="{Binding AccountRow}">
+                                <st:RequirementRowView.Accessory>
+                                    <ComboBox ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}"
+                                              IsVisible="{Binding ShowUserPicker}" IsEnabled="{Binding CanEdit}"
+                                              Width="240"/>
+                                </st:RequirementRowView.Accessory>
+                            </st:RequirementRowView>
+                            <Border Classes="divider"/>
+                            <st:RequirementRowView Row="{Binding ProtonRow}">
+                                <st:RequirementRowView.Accessory>
+                                    <ComboBox ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
+                                              PlaceholderText="No Proton found" IsEnabled="{Binding CanPickTool}"
+                                              Width="240">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="steam:CompatTool">
+                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </st:RequirementRowView.Accessory>
+                                <st:RequirementRowView.Footer>
+                                    <Panel>
+                                        <Button Classes="small" IsVisible="{Binding !IsDownloadingGe}"
+                                                Command="{Binding DownloadGeCommand}" IsEnabled="{Binding CanDownloadGe}"
+                                                ToolTip.Tip="A community build of Proton with extra fixes. About 500 MB, unpacked into Steam's compatibility tools folder.">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <PathIcon Classes="small" Data="{StaticResource Icon.Download}"/>
+                                                <TextBlock Text="Download GE-Proton"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Grid IsVisible="{Binding IsDownloadingGe}" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                            <ProgressBar Value="{Binding GeFraction, TargetNullValue=0}" Maximum="1"
+                                                         IsIndeterminate="{Binding GeIndeterminate}" VerticalAlignment="Center"/>
+                                            <Button Grid.Column="1" Grid.RowSpan="2" Classes="small" Content="Cancel"
+                                                    Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding CancelCommand}"/>
+                                            <TextBlock Grid.Row="1" Classes="mono muted" Margin="0,6,0,0"
+                                                       Text="{Binding GeProgressText}" TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
+                                    </Panel>
+                                </st:RequirementRowView.Footer>
+                            </st:RequirementRowView>
+                            <Border Classes="divider"/>
+                            <st:RequirementRowView Row="{Binding ProtontricksRow}"/>
+                            <Border Classes="divider"/>
+                            <st:RequirementRowView Row="{Binding Mo2Row}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Launch -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="20">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="title" Text="Launch"/>
+                                <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                           Text="How GAMMA shows up and starts in Steam."/>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="caption muted" Text="Name in Steam"/>
+                                <TextBox Text="{Binding AppName}" IsEnabled="{Binding CanEdit}"
+                                         MaxWidth="360" HorizontalAlignment="Stretch" MaxLength="128"/>
+                            </StackPanel>
+
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="caption muted" Text="When I press Play"/>
+                                <RadioButton GroupName="SteamLaunchMode" IsChecked="{Binding OpensMo2}" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Classes="small" Text="Open Mod Organizer"/>
+                                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                   Text="Pick a profile there, then press Run."/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton GroupName="SteamLaunchMode" IsChecked="{Binding GoesStraightIn}" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Classes="small" Text="Go straight into the game"/>
+                                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                   Text="Mod Organizer starts Anomaly without showing its window."/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="28,0,0,0"
+                                            IsVisible="{Binding GoesStraightIn}">
+                                    <TextBlock Classes="small muted" Text="Renderer" VerticalAlignment="Center"/>
+                                    <ComboBox ItemsSource="{Binding Renderers}" SelectedItem="{Binding SelectedRenderer}"
+                                              IsEnabled="{Binding CanEdit}" Width="220"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="caption muted" Text="While playing"/>
+                                <CheckBox IsChecked="{Binding GameMode}" IsVisible="{Binding HasGameMode}" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Classes="small" Text="GameMode"/>
+                                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                   Text="Lets Feral GameMode tune your CPU and GPU while GAMMA runs."/>
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox IsChecked="{Binding MangoHud}" IsVisible="{Binding HasMangoHud}" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Classes="small" Text="MangoHud"/>
+                                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                   Text="Shows the frame rate and frame times over the game."/>
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox IsChecked="{Binding ProtonLog}" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Classes="small" Text="Proton debug log"/>
+                                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                                   Text="Writes a steam-*.log file to your home folder. It slows the game down, so turn it on only to report a problem."/>
+                                    </StackPanel>
+                                </CheckBox>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="caption muted" Text="Extra launch options"/>
+                                <TextBox Classes="mono" Text="{Binding ExtraOptions}" IsEnabled="{Binding CanEdit}"
+                                         PlaceholderText="Added after %command%, or put %command% where the game goes"/>
+                            </StackPanel>
+
+                            <StackPanel Spacing="8">
+                                <st:CopyField Label="Launch options Steam gets" Value="{Binding LaunchLineText}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="6"
+                                            IsVisible="{Binding LaunchNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top"/>
+                                    <TextBlock Classes="caption amber" Text="{Binding LaunchNote}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Classes="small muted" Data="{StaticResource Icon.Info}"/>
+                                    <TextBlock Classes="caption muted" Text="{Binding LaunchCaption}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+            </ScrollViewer>
+        </Panel>
+    </Grid>
 </UserControl>

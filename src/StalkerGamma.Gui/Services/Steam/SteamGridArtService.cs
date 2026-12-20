@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Avalonia.Platform;
 
@@ -12,6 +13,7 @@ namespace StalkerGamma.Gui.Services.Steam;
 public class SteamGridArtService(LogService log)
 {
     private const string AssetBase = "avares://StalkerGamma.Gui/Assets/SteamGrid/";
+    private const string IconFile = "stalker-gamma-icon.png";
 
     /// <summary>
     /// Writes the shortcut icon to a name that doesn't depend on the appid and
@@ -22,7 +24,7 @@ public class SteamGridArtService(LogService log)
     {
         try
         {
-            var path = Path.Join(GridDir(steam), "stalker-gamma-icon.png");
+            var path = Path.Join(GridDir(steam), IconFile);
             Copy("icon.png", path);
             return path;
         }
@@ -48,6 +50,37 @@ public class SteamGridArtService(LogService log)
         catch (Exception e)
         {
             log.Append($"Could not write library artwork: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Deletes the artwork for a removed shortcut, and the shared icon when no shortcut of
+    /// this app is left to use it. Never throws.
+    /// </summary>
+    public void Remove(SteamInstallation steam, long unsignedAppId, bool removeIcon)
+    {
+        var grid = Path.Join(steam.UserConfigDir, "grid");
+        List<string> files =
+        [
+            $"{unsignedAppId}.png",
+            $"{unsignedAppId}p.png",
+            $"{unsignedAppId}_hero.png",
+            $"{unsignedAppId}_logo.png",
+        ];
+        if (removeIcon)
+        {
+            files.Add(IconFile);
+        }
+        foreach (var file in files)
+        {
+            try
+            {
+                File.Delete(Path.Join(grid, file));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                log.Append($"Could not delete {file} from Steam's artwork folder: {e.Message}");
+            }
         }
     }
 

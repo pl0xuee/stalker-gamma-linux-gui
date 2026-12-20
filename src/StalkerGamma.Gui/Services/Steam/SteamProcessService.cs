@@ -1,135 +1,172 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace StalkerGamma.Gui.Services.Steam;
 
 /// <summary>
-/// Shuts down and restarts native Steam (Jackify steam_restart_service port).
-/// Jackify deliberately avoids `steam -shutdown` as unreliable; we pkill and verify
-/// steamwebhelper is gone, then relaunch detached.
+/// Closes and restarts native Steam. Asks Steam to quit with <c>steam -shutdown</c> first,
+/// so it saves its files and closes cleanly, and only kills it when that doesn't work. Only
+/// this user's processes are ever looked at or signalled.
 /// </summary>
 public class SteamProcessService(LogService log)
 {
+    public static readonly TimeSpan GracefulTimeout = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(180);
+
+    /// <summary>How long steamwebhelper must stay up before Steam counts as started (Jackify uses 20 s).</summary>
+    private static readonly TimeSpan StableFor = TimeSpan.FromSeconds(20);
+
     // Exact process-name matches (-x): a substring/cmdline match also hits steamcmd,
     // steamtinkerlaunch, Steam ROM Manager or `tail -f steamwebhelper.log`, and the SIGKILL
     // fallback would take those down too.
-    public bool IsRunning() => Run("pgrep", "-x steamwebhelper").ExitCode == 0;
+    public bool IsRunning() => Pgrep("steamwebhelper");
 
     /// <summary>
     /// The main client alone counts too: a Steam that is updating or whose webhelper crashed
     /// is still alive and will overwrite shortcuts.vdf/config.vdf when it saves or exits.
     /// </summary>
-    public bool AnyRunning() =>
-        Run("pgrep", "-x steamwebhelper").ExitCode == 0 || Run("pgrep", "-x steam").ExitCode == 0;
+    public bool AnyRunning() => Pgrep("steamwebhelper") || Pgrep("steam");
 
-    private static void KillSteam(string signalArgs)
+    /// <summary>The steam command on PATH, else the Steam folder's steam.sh, or null when neither exists.</summary>
+    public static string? FindSteamCommand(string steamRoot)
     {
-        Run("pkill", $"{signalArgs}-x steam");
-        Run("pkill", $"{signalArgs}-x steamwebhelper");
+        if (HostCommands.Find("steam") is { } onPath)
+        {
+            return onPath;
+        }
+        var script = Path.Join(steamRoot, "steam.sh");
+        return HostCommands.IsExecutable(script) ? script : null;
     }
 
-    public async Task ShutdownAsync(CancellationToken ct = default)
+    public async Task ShutdownAsync(string steamRoot, CancellationToken ct = default)
     {
         if (!AnyRunning())
         {
-            log.Append("Steam is not running");
+            log.Append("Steam isn't running");
             return;
         }
-        log.Append("Shutting down Steam…");
-        KillSteam("");
-        for (var i = 0; i < 15; i++)
+        log.Append("Asking Steam to close");
+        if (FindSteamCommand(steamRoot) is { } steam)
         {
-            await Task.Delay(1000, ct);
-            if (!AnyRunning())
+            StartDetached(steam, "-shutdown");
+            if (await WaitForExitAsync(GracefulTimeout, ct))
             {
-                await WaitForFullExitAsync(ct);
+                log.Append("Steam closed");
                 return;
             }
         }
-        log.Append("Steam still running, escalating to SIGKILL");
-        KillSteam("-9 ");
-        await Task.Delay(2000, ct);
-        if (AnyRunning())
+
+        log.Append("Steam didn't close by itself; stopping it");
+        Signal(null);
+        if (await WaitForExitAsync(TimeSpan.FromSeconds(10), ct))
         {
-            throw new InvalidOperationException("Could not stop Steam");
+            log.Append("Steam stopped");
+            return;
         }
-        await WaitForFullExitAsync(ct);
+        Signal("-KILL");
+        if (!await WaitForExitAsync(TimeSpan.FromSeconds(5), ct))
+        {
+            // Writing the VDFs now would race the client, which overwrites them on exit.
+            throw new InvalidOperationException("Steam didn't close. Quit it from its Steam menu, then try again.");
+        }
+        log.Append("Steam stopped");
     }
 
     /// <summary>
-    /// steamwebhelper dies first, but the main steam process lingers several seconds
-    /// finishing teardown (registry.vdf etc.). Relaunching in that window makes the new
-    /// steam defer to the dying instance and exit, leaving nothing running.
+    /// Starts Steam detached, so it outlives this app, and returns without waiting for it.
+    /// Throws when neither the steam command nor steam.sh exists.
     /// </summary>
-    private async Task WaitForFullExitAsync(CancellationToken ct)
+    public void Start(string steamRoot)
     {
-        for (var i = 0; i < 30; i++)
-        {
-            if (Run("pgrep", "-x steam").ExitCode != 0)
-            {
-                log.Append("Steam stopped");
-                return;
-            }
-            await Task.Delay(1000, ct);
-        }
-        // Writing the VDFs now would race the dying client, which overwrites them on exit.
-        throw new InvalidOperationException("Steam did not finish shutting down within 30s");
+        var steam =
+            FindSteamCommand(steamRoot)
+            ?? throw new InvalidOperationException(
+                "Can't find the steam command or steam.sh, so Steam can't be started. Start it yourself."
+            );
+        log.Append("Starting Steam");
+        StartDetached(steam, "-foreground");
     }
 
-    public async Task StartAndWaitAsync(CancellationToken ct = default)
+    /// <summary>True once steamwebhelper has stayed up for a while; false when <paramref name="timeout"/> passes first.</summary>
+    public async Task<bool> WaitUntilUpAsync(TimeSpan timeout, CancellationToken ct)
     {
-        log.Append("Starting Steam…");
-        // Detach fully so Steam survives the GUI closing; inherit the desktop environment.
-        Process.Start(
-            new ProcessStartInfo
-            {
-                FileName = "/bin/sh",
-                Arguments = "-c \"setsid steam -foreground >/dev/null 2>&1 &\"",
-                UseShellExecute = false,
-            }
-        );
-
-        // Wait for steamwebhelper to be up and stable (Jackify: >=20s stable, 180s timeout).
-        var stableSince = (DateTime?)null;
-        var deadline = DateTime.UtcNow.AddSeconds(180);
+        DateTime? upSince = null;
+        var deadline = DateTime.UtcNow + timeout;
         while (DateTime.UtcNow < deadline)
         {
             await Task.Delay(2000, ct);
             if (IsRunning())
             {
-                stableSince ??= DateTime.UtcNow;
-                if (DateTime.UtcNow - stableSince >= TimeSpan.FromSeconds(20))
+                upSince ??= DateTime.UtcNow;
+                if (DateTime.UtcNow - upSince >= StableFor)
                 {
                     log.Append("Steam is running");
-                    return;
+                    return true;
                 }
             }
             else
             {
-                stableSince = null;
+                upSince = null;
             }
         }
-        throw new TimeoutException("Steam did not come back up within 180s");
+        log.Append("Steam didn't finish starting in time");
+        return false;
     }
 
-    private static (int ExitCode, string StdOut) Run(string file, string args)
+    /// <summary>
+    /// Waits until no Steam process is left. steamwebhelper exits first, but the main client
+    /// lingers several seconds writing registry.vdf; a new Steam started in that window
+    /// defers to the dying one and exits, leaving nothing running.
+    /// </summary>
+    private async Task<bool> WaitForExitAsync(TimeSpan timeout, CancellationToken ct)
     {
-        using var p = Process.Start(
-            new ProcessStartInfo
+        var deadline = DateTime.UtcNow + timeout;
+        while (AnyRunning())
+        {
+            if (DateTime.UtcNow >= deadline)
             {
-                FileName = file,
-                Arguments = args,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
+                return false;
             }
-        )!;
-        // Drain both pipes concurrently or a chatty child can fill one and deadlock us.
-        var stdout = p.StandardOutput.ReadToEndAsync();
-        var stderr = p.StandardError.ReadToEndAsync();
-        p.WaitForExit();
-        return (p.ExitCode, stdout.GetAwaiter().GetResult());
+            await Task.Delay(1000, ct);
+        }
+        return true;
     }
+
+    /// <summary>
+    /// Runs Steam in its own session with no pipes to this app and the home folder as working
+    /// directory, so neither closing the app nor its working directory affects Steam.
+    /// </summary>
+    private static void StartDetached(string steam, string argument)
+    {
+        var psi = ChildProcess.Command(
+            "/bin/sh",
+            ["-c", "setsid \"$0\" \"$@\" >/dev/null 2>&1 </dev/null &", steam, argument]
+        );
+        psi.UseShellExecute = false;
+        psi.WorkingDirectory = HostCommands.Home();
+        using var shell = Process.Start(psi);
+        shell?.WaitForExit(5000);
+    }
+
+    private static bool Pgrep(string name) => ChildProcess.Quick("pgrep", "-u", User, "-x", name) == 0;
+
+    private static void Signal(string? signal)
+    {
+        foreach (var name in new[] { "steam", "steamwebhelper" })
+        {
+            if (signal is null)
+            {
+                ChildProcess.Quick("pkill", "-u", User, "-x", name);
+            }
+            else
+            {
+                ChildProcess.Quick("pkill", signal, "-u", User, "-x", name);
+            }
+        }
+    }
+
+    private static readonly string User = HostCommands.CurrentUser();
 }
