@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
              xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:s="using:StalkerGamma.Gui.Services"
              x:Class="StalkerGamma.Gui.Views.InstallView"
              x:DataType="vm:InstallViewModel">
     <DockPanel>
@@ -143,7 +144,7 @@
                             <CheckBox Content="Add to Steam when done (Steam restarts)" IsChecked="{Binding SetupSteamAfter}"
                                       ToolTip.Tip="Adds GAMMA to your Steam library with Proton and its Windows prerequisites, so you can start it from Steam." />
                             <CheckBox Content="Keep going if my connection drops" IsChecked="{Binding AutoRetry}"
-                                      ToolTip.Tip="After a network error, waits and carries on from where it stopped, up to three times." />
+                                      ToolTip.Tip="{x:Static s:Strings.AutoRetryTip}" />
                             <TextBlock Classes="caption muted" TextWrapping="Wrap"
                                        Text="You can stop at any time. Resume picks up where it left off, and finished downloads are kept." />
                         </StackPanel>
@@ -312,14 +313,14 @@
                                     <CheckBox Content="Anomaly mirror (experimental)" IsChecked="{Binding UseAnomalyMirror}"
                                               ToolTip.Tip="Download a repacked Anomaly that extracts faster, falling back to ModDB if the mirror fails." />
                                     <CheckBox Content="GAMMA repo mirror (experimental, faster)" IsChecked="{Binding UseGitRepoMirror}"
-                                              ToolTip.Tip="Download the GAMMA repositories from a mirror instead of GitHub." />
+                                              ToolTip.Tip="{x:Static s:Strings.RepoMirrorTip}" />
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Spacing="{StaticResource Space.8}">
                                     <TextBlock Classes="eyebrow" Text="KEEP MY SETTINGS" />
-                                    <CheckBox Content="Preserve user.ltx" IsChecked="{Binding PreserveUserLtx}"
-                                              ToolTip.Tip="Keep your graphics, sound and key settings." />
-                                    <CheckBox Content="Preserve MCM" IsChecked="{Binding PreserveMcm}"
-                                              ToolTip.Tip="Keep your mod configuration menu settings." />
+                                    <CheckBox Content="Preserve user.ltx (graphics, keybinds)" IsChecked="{Binding PreserveUserLtx}"
+                                              ToolTip.Tip="Keep your graphics, sound and key settings. Untick to take GAMMA's defaults." />
+                                    <CheckBox Content="Preserve MCM settings" IsChecked="{Binding PreserveMcm}"
+                                              ToolTip.Tip="Keep what you set in the in-game Mod Configuration Menu." />
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource Space.8}">
                                     <TextBlock Classes="eyebrow" Text="DOWNLOADS" />

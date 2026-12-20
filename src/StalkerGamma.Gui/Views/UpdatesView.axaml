@@ -3,15 +3,13 @@
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
              xmlns:u="using:StalkerGamma.Gui.Services.Updates"
              xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:s="using:StalkerGamma.Gui.Services"
              x:Class="StalkerGamma.Gui.Views.UpdatesView"
              x:DataType="vm:UpdatesViewModel">
     <UserControl.Styles>
         <!-- "GAMMA is up to date" is good news: its icon takes the success colour -->
         <Style Selector="c|EmptyState.success /template/ PathIcon">
             <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
-        </Style>
-        <Style Selector="CheckBox.option">
-            <Setter Property="Margin" Value="0,0,16,4" />
         </Style>
         <Style Selector="WrapPanel.actions > Button">
             <Setter Property="Margin" Value="0,0,8,8" />
@@ -127,23 +125,29 @@
                         </StackPanel>
                     </Button>
                 </WrapPanel>
-                <WrapPanel>
-                    <CheckBox Classes="option" Content="Preserve user.ltx (graphics, keybinds)"
-                              IsChecked="{Binding PreserveUserLtx}"
-                              ToolTip.Tip="Keep your graphics settings and key bindings. Untick to take GAMMA's defaults." />
-                    <CheckBox Classes="option" Content="Preserve MCM settings"
-                              IsChecked="{Binding PreserveMcm}"
-                              ToolTip.Tip="Keep what you set in the in-game Mod Configuration Menu." />
-                    <CheckBox Classes="option" Content="GAMMA repo mirror (experimental, faster)"
-                              IsChecked="{Binding UseGitRepoMirror}"
-                              ToolTip.Tip="Download the GAMMA repositories from a faster mirror, falling back to GitHub if it fails." />
-                    <CheckBox Classes="option" Content="Keep going if my connection drops"
-                              IsChecked="{Binding AutoRetry}"
-                              ToolTip.Tip="If the internet drops, wait and pick up where it left off instead of stopping. Tries up to 3 times." />
-                    <CheckBox Classes="option" Content="Back up saves first"
-                              IsChecked="{Binding BackupFirst}"
-                              ToolTip.Tip="Copy your saves before anything changes, so you can go back if a save breaks." />
-                </WrapPanel>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.16}" Margin="0,8,0,0">
+                    <StackPanel Spacing="{StaticResource Space.8}">
+                        <TextBlock Classes="eyebrow" Text="KEEP MY SETTINGS" />
+                        <CheckBox Content="Preserve user.ltx (graphics, keybinds)"
+                                  IsChecked="{Binding PreserveUserLtx}"
+                                  ToolTip.Tip="Keep your graphics, sound and key settings. Untick to take GAMMA's defaults." />
+                        <CheckBox Content="Preserve MCM settings"
+                                  IsChecked="{Binding PreserveMcm}"
+                                  ToolTip.Tip="Keep what you set in the in-game Mod Configuration Menu." />
+                        <CheckBox Content="Back up saves first"
+                                  IsChecked="{Binding BackupFirst}"
+                                  ToolTip.Tip="Copy your saves before anything changes, so you can go back if a save breaks." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space.8}">
+                        <TextBlock Classes="eyebrow" Text="DOWNLOADS" />
+                        <CheckBox Content="Keep going if my connection drops"
+                                  IsChecked="{Binding AutoRetry}"
+                                  ToolTip.Tip="{x:Static s:Strings.AutoRetryTip}" />
+                        <CheckBox Content="GAMMA repo mirror (experimental, faster)"
+                                  IsChecked="{Binding UseGitRepoMirror}"
+                                  ToolTip.Tip="{x:Static s:Strings.RepoMirrorTip}" />
+                    </StackPanel>
+                </Grid>
             </StackPanel>
 
             <Panel Grid.Row="3">
