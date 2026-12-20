@@ -504,8 +504,10 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
                 {
                     var friendly = result.Friendly ?? FailureAdvisor.Describe(result.Error ?? new InvalidOperationException("The update failed."));
                     OutcomeTitle = $"Update failed: {LowerFirst(friendly.Title)}";
-                    OutcomeMessage = friendly.Message;
                     OutcomeCanResume = HasUpdateResume && friendly.CanResume;
+                    OutcomeMessage = OutcomeCanResume
+                        ? friendly.Message
+                        : NextStep(friendly.Message, "apply the updates again");
                 }
                 break;
         }
@@ -624,7 +626,7 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
         if (_checks.Failure is { } failure)
         {
             CheckFailureTitle = $"Couldn't check for updates: {LowerFirst(failure.Title)}";
-            CheckFailureMessage = failure.Message;
+            CheckFailureMessage = NextStep(failure.Message, "press Try again");
         }
 
         ApplyText = ApplyLabel(Rows.Count);
@@ -682,6 +684,13 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
             ? $"{(pending == 1 ? "1 update was" : $"{pending} updates were")} found {RelativeTime.Ago(found, now)}"
             : "";
     }
+
+    /// <summary>
+    /// The advice is written for the Install page's Resume button; points it at the step this
+    /// page offers instead, e.g. "press Try again".
+    /// </summary>
+    internal static string NextStep(string advice, string step) =>
+        advice.Replace("press Resume", step, StringComparison.Ordinal);
 
     /// <summary>Ends <paramref name="s"/> with a full stop, so another sentence can follow it.</summary>
     internal static string Sentence(string s)

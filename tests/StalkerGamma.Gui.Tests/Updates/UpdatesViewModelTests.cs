@@ -87,4 +87,10 @@ public sealed class UpdatesViewModelTests
     [InlineData("", "")]
     public void Sentence_EndsWithAFullStop(string text, string expected) =>
         Assert.Equal(expected, UpdatesViewModel.Sentence(text));
+
+    [Theory]
+    [InlineData("Check that you're online, then press Resume.", "Check that you're online, then press Try again.")]
+    [InlineData("Free up space. Nothing is lost.", "Free up space. Nothing is lost.")]
+    public void NextStep_PointsAtThisPagesButton(string advice, string expected) =>
+        Assert.Equal(expected, UpdatesViewModel.NextStep(advice, "press Try again"));
 }
