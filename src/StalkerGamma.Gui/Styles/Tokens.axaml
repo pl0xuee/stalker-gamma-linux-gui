@@ -13,6 +13,7 @@
                          Warning/WarningTint (= Amber/AmberTint)
                          <Variant>Edge = the variant colour at 40%, for callout and chip borders
                Log       Terminal on TerminalBg
+               Modal     Brush.Scrim behind dialogs, Shadow.Dialog under the dialog card
                Selection Brush.SelectedRow(Hover): Selected with a 3px amber left bar (lists, grids);
                          Brush.NavSelected: AmberTint at 60% with the same bar (nav rail)
     Type       FontSize.Display 26, Title 17, Body 14, Small 13, Caption 12, Eyebrow 11, Readout 28;
@@ -114,6 +115,10 @@
     <StaticResource x:Key="Brush.Warning" ResourceKey="Brush.Amber" />
     <StaticResource x:Key="Brush.WarningTint" ResourceKey="Brush.AmberTint" />
     <StaticResource x:Key="Brush.WarningEdge" ResourceKey="Brush.AmberEdge" />
+
+    <!-- Modal dialogs: the page dims behind a raised card. -->
+    <SolidColorBrush x:Key="Brush.Scrim" Color="#B8080A09" />
+    <BoxShadows x:Key="Shadow.Dialog">0 16 48 0 #A6000000</BoxShadows>
 
     <SolidColorBrush x:Key="Brush.Terminal" Color="{StaticResource Color.Terminal}" />
     <SolidColorBrush x:Key="Brush.TerminalBg" Color="{StaticResource Color.TerminalBg}" />

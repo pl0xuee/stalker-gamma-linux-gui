@@ -1,10 +1,14 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace StalkerGamma.Gui.Services;
 
@@ -13,17 +17,24 @@ namespace StalkerGamma.Gui.Services;
 public sealed record DialogButton(string Label, string? Classes = null);
 
 /// <summary>
-/// Small modal dialog drawn with the Zone tokens: a title, a message and a row of buttons.
+/// Small modal dialog: a title, a message and a row of buttons on a raised card, with the window
+/// dimmed behind it. It draws inside the main window rather than as a second window, so it looks
+/// the same under every window manager (gamescope included) and keyboard focus can't miss it.
 /// Used through <see cref="IDialogService"/>.
 /// </summary>
 public static class ConfirmDialog
 {
+    /// <summary>Name of the full-window panel in MainWindow that hosts dialogs.</summary>
+    public const string LayerName = "DialogLayer";
+
+    private static readonly TimeSpan FadeIn = TimeSpan.FromMilliseconds(120);
+
     /// <summary>
     /// Shows the dialog over <paramref name="owner"/> and returns the index of the button pressed,
-    /// or null when it was closed another way. Escape closes it; Enter presses
-    /// <paramref name="defaultIndex"/>.
+    /// or null when it was dismissed. Escape and a click on the dimmed area dismiss it; Enter presses
+    /// the focused button, which starts as <paramref name="defaultIndex"/>.
     /// </summary>
-    public static async Task<int?> ShowAsync(
+    public static Task<int?> ShowAsync(
         Window owner,
         string title,
         string message,
@@ -31,18 +42,28 @@ public static class ConfirmDialog
         int defaultIndex
     )
     {
-        var dialog = new Window
+        if (owner.FindControl<Panel>(LayerName) is not { } layer)
         {
-            Title = title,
-            Width = 460,
-            SizeToContent = SizeToContent.Height,
-            CanResize = false,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
-        if (owner.TryFindResource("Brush.Card", owner.ActualThemeVariant, out var card) && card is IBrush brush)
+            return Task.FromResult<int?>(null);
+        }
+
+        var done = new TaskCompletionSource<int?>();
+        var previousFocus = owner.FocusManager?.GetFocusedElement();
+        Grid? root = null;
+
+        void Close(int? result)
         {
-            dialog.Background = brush;
+            if (done.Task.IsCompleted || root is null)
+            {
+                return;
+            }
+            layer.Children.Remove(root);
+            layer.IsVisible = layer.Children.Count > 0;
+            if (!layer.IsVisible && previousFocus is InputElement back && TopLevel.GetTopLevel(back) is not null)
+            {
+                back.Focus();
+            }
+            done.TrySetResult(result);
         }
 
         var row = new StackPanel
@@ -54,41 +75,68 @@ public static class ConfirmDialog
         for (var i = 0; i < buttons.Count; i++)
         {
             var index = i;
-            var button = new Button { Content = buttons[i].Label, IsDefault = i == defaultIndex };
+            var button = new Button { Content = buttons[i].Label };
             if (!string.IsNullOrEmpty(buttons[i].Classes))
             {
-                button.Classes.AddRange(buttons[i].Classes!.Split(' ', System.StringSplitOptions.RemoveEmptyEntries));
+                button.Classes.AddRange(buttons[i].Classes!.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             }
-            button.Click += (_, _) => dialog.Close(index);
+            button.Click += (_, _) => Close(index);
             row.Children.Add(button);
         }
-        dialog.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                dialog.Close(null);
-                e.Handled = true;
-            }
-        };
 
         var heading = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap };
         heading.Classes.Add("title");
         var body = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
         body.Classes.Add("body");
-        dialog.Content = new StackPanel
+
+        var card = new Border
         {
-            Margin = new Thickness(24),
-            Spacing = 16,
-            Children = { heading, body, row },
+            Child = new StackPanel { Spacing = 16, Children = { heading, body, row } },
         };
-        dialog.Opened += (_, _) =>
+        card.Classes.Add("dialog");
+        // Tab stays inside the dialog; the page behind is not reachable until it closes.
+        KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.Cycle);
+        AutomationProperties.SetName(card, title);
+
+        var scrim = new Border();
+        scrim.Classes.Add("scrim");
+        scrim.PointerPressed += (_, e) =>
         {
-            if (defaultIndex >= 0 && defaultIndex < row.Children.Count)
+            Close(null);
+            e.Handled = true;
+        };
+
+        root = new Grid
+        {
+            Opacity = 0,
+            Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = FadeIn }],
+            Children = { scrim, card },
+        };
+        root.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
             {
-                row.Children[defaultIndex].Focus();
+                Close(null);
+                e.Handled = true;
+            }
+            else if (e.Key is Key.Enter or Key.Return && !e.Handled)
+            {
+                Close(defaultIndex >= 0 && defaultIndex < buttons.Count ? defaultIndex : null);
+                e.Handled = true;
             }
         };
 
-        return await dialog.ShowDialog<int?>(owner);
+        layer.Children.Add(root);
+        layer.IsVisible = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                root.Opacity = 1;
+                var target = defaultIndex >= 0 && defaultIndex < row.Children.Count ? row.Children[defaultIndex] : null;
+                (target ?? row.Children[^1]).Focus(NavigationMethod.Tab);
+            },
+            DispatcherPriority.Loaded
+        );
+        return done.Task;
     }
 }

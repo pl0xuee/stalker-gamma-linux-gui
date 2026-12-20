@@ -12,6 +12,7 @@
                      (tint fill, variant text, variant edge).
     Border.divider   1px horizontal hairline. Border.vdivider is the vertical one.
     Border.row       A 34px list row with a hairline under it that lights up on hover.
+    Border.dialog    Modal dialog card over Border.scrim: Raised fill, Border edge, shadow.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -22,6 +23,23 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
         <Setter Property="Padding" Value="{StaticResource Pad.Card}" />
+    </Style>
+
+    <Style Selector="Border.scrim">
+        <Setter Property="Background" Value="{StaticResource Brush.Scrim}" />
+    </Style>
+
+    <Style Selector="Border.dialog">
+        <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="BoxShadow" Value="{StaticResource Shadow.Dialog}" />
+        <Setter Property="Padding" Value="24" />
+        <Setter Property="Width" Value="460" />
+        <Setter Property="Margin" Value="24" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <Style Selector="Border.inset">

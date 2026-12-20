@@ -59,117 +59,122 @@
         </ContainerQuery>
     </Window.Styles>
 
-    <Grid ColumnDefinitions="Auto,*" Container.Name="Shell" Container.Sizing="Width">
-        <!-- PDA rail, full height -->
-        <Border Name="Rail" Background="{StaticResource Brush.Rail}"
-                BorderThickness="0,0,1,0" BorderBrush="{StaticResource Brush.Hairline}">
-            <Grid RowDefinitions="Auto,*,Auto">
-                <PathIcon Name="BrandMark" Data="{StaticResource Icon.Radiation}"
-                          Classes="large amber" Margin="0,24,0,20"/>
-                <StackPanel Name="Brand" Margin="20,22,12,18" Spacing="10">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Data="{StaticResource Icon.Radiation}" Width="28" Height="28"
-                                  Classes="amber" VerticalAlignment="Center"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Classes="eyebrow muted" Text="S.T.A.L.K.E.R."/>
-                            <TextBlock Classes="display" Text="G.A.M.M.A."/>
-                        </StackPanel>
-                    </StackPanel>
-                    <TextBlock Classes="eyebrow muted" Text="LINUX EDITION"/>
-                    <Border Classes="divider" Margin="0,4,0,0"/>
-                </StackPanel>
-
-                <ListBox Grid.Row="1" Classes="nav" ItemsSource="{Binding NavItems}"
-                         SelectedItem="{Binding SelectedNavItem}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:NavItem">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <PathIcon Classes="nav-icon" Data="{Binding Geometry}"
-                                          VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Classes="nav-text" VerticalAlignment="Center"
-                                            Spacing="1" Margin="12,0,0,0">
-                                    <TextBlock Classes="nav-label" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Classes="nav-hint" Text="{Binding Hint}" TextTrimming="CharacterEllipsis"
-                                               IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                </StackPanel>
-                                <Panel Grid.Column="2" Classes="nav-badge" Margin="8,0,0,0">
-                                    <Border Classes="badge" IsVisible="{Binding HasBadge}">
-                                        <TextBlock Text="{Binding BadgeText}" VerticalAlignment="Center"/>
-                                    </Border>
-                                </Panel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <StackPanel Name="RailFooter" Grid.Row="2" Margin="20,12,18,16" Spacing="2">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Name="VersionButton" Classes="ghost" Command="{Binding OpenAppSettingsCommand}"
-                                ToolTip.Tip="{Binding VersionTip}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Classes="caption muted" Text="{Binding VersionText}"/>
-                                <Ellipse Width="6" Height="6" Fill="{StaticResource Brush.Amber}"
-                                         VerticalAlignment="Center" IsVisible="{Binding HasAppUpdate}"/>
+    <Panel>
+        <Grid Name="ShellRoot" ColumnDefinitions="Auto,*" Container.Name="Shell" Container.Sizing="Width">
+            <!-- PDA rail, full height -->
+            <Border Name="Rail" Background="{StaticResource Brush.Rail}"
+                    BorderThickness="0,0,1,0" BorderBrush="{StaticResource Brush.Hairline}">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <PathIcon Name="BrandMark" Data="{StaticResource Icon.Radiation}"
+                              Classes="large amber" Margin="0,24,0,20"/>
+                    <StackPanel Name="Brand" Margin="20,22,12,18" Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Radiation}" Width="28" Height="28"
+                                      Classes="amber" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Classes="eyebrow muted" Text="S.T.A.L.K.E.R."/>
+                                <TextBlock Classes="display" Text="G.A.M.M.A."/>
                             </StackPanel>
-                        </Button>
-                        <TextBlock Classes="caption muted" Text="· GPL-3.0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Classes="eyebrow muted" Text="LINUX EDITION"/>
+                        <Border Classes="divider" Margin="0,4,0,0"/>
                     </StackPanel>
-                    <TextBlock Classes="caption muted" Text="Engine by FaithBeam"/>
-                </StackPanel>
-            </Grid>
-        </Border>
 
-        <!-- Content column: page, log splitter, log pane, status bar -->
-        <Grid Name="ContentColumn" Grid.Column="1" RowDefinitions="*,Auto,0,Auto"
-              Background="{StaticResource Brush.BgGlow}">
-            <DockPanel Name="Page">
-                <!-- App-wide alerts (missing component, game running, app update) above every page -->
-                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Alerts}"
-                              IsVisible="{Binding Alerts.Count}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:AlertItem">
-                            <c:Callout Margin="{StaticResource Gap.Section}"
-                                       Severity="{Binding Severity, Converter={x:Static v:MainWindow.AlertSeverityToCallout}}"
-                                       Title="{Binding Title}" Message="{Binding Message}"
-                                       IsDismissible="{Binding Dismissible}"
-                                       DismissCommand="{Binding Dismiss}">
-                                <c:Callout.Actions>
-                                    <ItemsControl ItemsSource="{Binding Actions}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" Spacing="8"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:AlertActionItem">
-                                                <Button Content="{Binding Label}" Command="{Binding Command}"
-                                                        Classes.accent="{Binding Primary}"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </c:Callout.Actions>
-                            </c:Callout>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <c:Callout DockPanel.Dock="Top" Severity="Info" Margin="{StaticResource Gap.Section}"
-                           Icon="{StaticResource Icon.Lock}"
-                           IsVisible="{Binding IsPageLocked}"
-                           Message="{Binding LockMessage}"/>
-                <TransitioningContentControl Name="PageHost" Content="{Binding CurrentNavItem.Page}"
-                                             IsEnabled="{Binding !IsPageLocked}">
-                    <TransitioningContentControl.PageTransition>
-                        <CrossFade Duration="0:0:0.12"/>
-                    </TransitioningContentControl.PageTransition>
-                </TransitioningContentControl>
-            </DockPanel>
+                    <ListBox Grid.Row="1" Classes="nav" ItemsSource="{Binding NavItems}"
+                             SelectedItem="{Binding SelectedNavItem}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <PathIcon Classes="nav-icon" Data="{Binding Geometry}"
+                                              VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Classes="nav-text" VerticalAlignment="Center"
+                                                Spacing="1" Margin="12,0,0,0">
+                                        <TextBlock Classes="nav-label" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Classes="nav-hint" Text="{Binding Hint}" TextTrimming="CharacterEllipsis"
+                                                   IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                    </StackPanel>
+                                    <Panel Grid.Column="2" Classes="nav-badge" Margin="8,0,0,0">
+                                        <Border Classes="badge" IsVisible="{Binding HasBadge}">
+                                            <TextBlock Text="{Binding BadgeText}" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </Panel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-            <GridSplitter Name="LogSplitter" Grid.Row="1" ResizeDirection="Rows"
-                          IsVisible="{Binding Log.IsOpen}"/>
-            <Border Grid.Row="2" IsVisible="{Binding Log.IsOpen}">
-                <sv:LogPane DataContext="{Binding Log}"/>
+                    <StackPanel Name="RailFooter" Grid.Row="2" Margin="20,12,18,16" Spacing="2">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Name="VersionButton" Classes="ghost" Command="{Binding OpenAppSettingsCommand}"
+                                    ToolTip.Tip="{Binding VersionTip}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Classes="caption muted" Text="{Binding VersionText}"/>
+                                    <Ellipse Width="6" Height="6" Fill="{StaticResource Brush.Amber}"
+                                             VerticalAlignment="Center" IsVisible="{Binding HasAppUpdate}"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Classes="caption muted" Text="· GPL-3.0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Classes="caption muted" Text="Engine by FaithBeam"/>
+                    </StackPanel>
+                </Grid>
             </Border>
-            <sv:StatusBar Grid.Row="3"/>
+
+            <!-- Content column: page, log splitter, log pane, status bar -->
+            <Grid Name="ContentColumn" Grid.Column="1" RowDefinitions="*,Auto,0,Auto"
+                  Background="{StaticResource Brush.BgGlow}">
+                <DockPanel Name="Page">
+                    <!-- App-wide alerts (missing component, game running, app update) above every page -->
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Alerts}"
+                                  IsVisible="{Binding Alerts.Count}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AlertItem">
+                                <c:Callout Margin="{StaticResource Gap.Section}"
+                                           Severity="{Binding Severity, Converter={x:Static v:MainWindow.AlertSeverityToCallout}}"
+                                           Title="{Binding Title}" Message="{Binding Message}"
+                                           IsDismissible="{Binding Dismissible}"
+                                           DismissCommand="{Binding Dismiss}">
+                                    <c:Callout.Actions>
+                                        <ItemsControl ItemsSource="{Binding Actions}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AlertActionItem">
+                                                    <Button Content="{Binding Label}" Command="{Binding Command}"
+                                                            Classes.accent="{Binding Primary}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </c:Callout.Actions>
+                                </c:Callout>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <c:Callout DockPanel.Dock="Top" Severity="Info" Margin="{StaticResource Gap.Section}"
+                               Icon="{StaticResource Icon.Lock}"
+                               IsVisible="{Binding IsPageLocked}"
+                               Message="{Binding LockMessage}"/>
+                    <TransitioningContentControl Name="PageHost" Content="{Binding CurrentNavItem.Page}"
+                                                 IsEnabled="{Binding !IsPageLocked}">
+                        <TransitioningContentControl.PageTransition>
+                            <CrossFade Duration="0:0:0.12"/>
+                        </TransitioningContentControl.PageTransition>
+                    </TransitioningContentControl>
+                </DockPanel>
+
+                <GridSplitter Name="LogSplitter" Grid.Row="1" ResizeDirection="Rows"
+                              IsVisible="{Binding Log.IsOpen}"/>
+                <Border Grid.Row="2" IsVisible="{Binding Log.IsOpen}">
+                    <sv:LogPane DataContext="{Binding Log}"/>
+                </Border>
+                <sv:StatusBar Grid.Row="3"/>
+            </Grid>
         </Grid>
-    </Grid>
+
+        <!-- Modal dialogs (ConfirmDialog) draw here, over the whole window. -->
+        <Panel Name="DialogLayer" IsVisible="False"/>
+    </Panel>
 </Window>
