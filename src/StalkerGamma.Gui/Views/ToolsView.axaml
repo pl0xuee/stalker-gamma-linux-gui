@@ -23,9 +23,9 @@
             </c:EmptyState>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" IsVisible="{Binding HasInstall}"
+        <ScrollViewer x:Name="Scroller" IsVisible="{Binding HasInstall}" Padding="0,0,16,0"
                       HorizontalScrollBarVisibility="Disabled">
-            <StackPanel MaxWidth="1280" Margin="0,0,12,24" Spacing="16">
+            <StackPanel MaxWidth="1280" Margin="0,0,0,24" Spacing="16">
                 <c:PageHeader Eyebrow="MAINTENANCE" Title="Tools" Margin="0"
                               Description="Check your install, keep backups of your saves and free up disk space."/>
 

@@ -221,6 +221,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     public partial bool IsDownloadingGe { get; private set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DownloadGeCommand))]
     public partial bool CanDownloadGe { get; private set; }
 
     /// <summary>Null while the size isn't known yet or the archive is being unpacked.</summary>
@@ -344,7 +345,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     [ObservableProperty]
     public partial string LaunchCaption { get; private set; } = AppliedNextTime;
 
-    /// <summary>Install dx8vb and quartz too. Only for this session: they're on unless the player opts out.</summary>
+    /// <summary>Install dx8vb and quartz too. On unless the player opts out; saved with the other Steam choices.</summary>
     [ObservableProperty]
     public partial bool ExtraComponents { get; set; } = true;
 
@@ -354,15 +355,19 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     public OperationRunner Runner => _runner;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SetupCommand))]
     public partial bool CanSetup { get; private set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     public partial bool CanRepair { get; private set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     public partial bool CanRemove { get; private set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(VerifyCommand))]
     public partial bool CanEdit { get; private set; } = true;
 
     [ObservableProperty]
@@ -384,15 +389,6 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
 
     [ObservableProperty]
     public partial bool ConfirmRestart { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsConfirmingRemove { get; private set; }
-
-    [ObservableProperty]
-    public partial bool DeletePrefix { get; set; }
-
-    [ObservableProperty]
-    public partial string DeletePrefixText { get; private set; } = "Also delete the Proton prefix";
 
     // ---- Steps ------------------------------------------------------------------------------
 
@@ -483,11 +479,11 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     }
 
     /// <summary>Re-reads everything, including whether protontricks was installed meanwhile.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task CheckAsync() => RefreshAsync(refreshProtontricks: true);
 
     /// <summary>Re-reads the prefix to see which Windows components are in it.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task VerifyAsync() => RefreshAsync(refreshProtontricks: false);
 
     [RelayCommand]
@@ -508,7 +504,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     [RelayCommand]
     private void Cancel() => _runner.Cancel();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSetup))]
     private async Task SetupAsync()
     {
         if (_settings.ActiveProfile is not { } p || Preflight is not { Steam: not null } pf || SelectedTool is not { } tool)
@@ -539,7 +535,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         );
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRepair))]
     private async Task RepairAsync()
     {
         if (
@@ -569,34 +565,41 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         );
     }
 
-    [RelayCommand]
-    private async Task AskRemoveAsync()
-    {
-        DeletePrefix = false;
-        DeletePrefixText = "Also delete the Proton prefix";
-        IsConfirmingRemove = true;
-        if (Preflight is { Steam: { } steam, Shortcut: { } shortcut, PrefixExists: true })
-        {
-            var size = await PrefixSizeAsync(steam, shortcut.UnsignedAppId);
-            if (size is { } bytes && IsConfirmingRemove)
-            {
-                DeletePrefixText = $"Also delete the Proton prefix ({DiskInfoService.FormatBytes(bytes)})";
-            }
-        }
-    }
-
-    [RelayCommand]
-    private void CancelRemove() => IsConfirmingRemove = false;
-
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRemove))]
     private async Task RemoveAsync()
     {
-        IsConfirmingRemove = false;
-        if (Preflight is not { Steam: { } steam, Shortcut: { } shortcut, Mo2Exe: { } mo2Exe })
+        if (Preflight is not { Steam: { } steam, Shortcut: { } shortcut, Mo2Exe: { } mo2Exe } pf)
         {
             return;
         }
-        var deletePrefix = DeletePrefix && Preflight.PrefixExists;
+        const string title = "Remove GAMMA from Steam?";
+        const string message =
+            "The shortcut, its Proton setting and its artwork go. Steam closes and opens again if it's running. Your GAMMA install stays as it is.";
+        bool deletePrefix;
+        if (pf.PrefixExists)
+        {
+            var answer = await _dialogs.ConfirmWithOptionAsync(
+                title,
+                message,
+                "Remove from Steam",
+                _prefixBytes is { } bytes ? $"Also delete the Proton prefix ({DiskInfoService.FormatBytes(bytes)})" : "Also delete the Proton prefix",
+                "It holds the Windows components. Adding GAMMA to Steam again makes a new one.",
+                danger: true
+            );
+            if (answer is not { } delete)
+            {
+                return;
+            }
+            deletePrefix = delete;
+        }
+        else if (await _dialogs.ConfirmAsync(title, message, "Remove from Steam", danger: true))
+        {
+            deletePrefix = false;
+        }
+        else
+        {
+            return;
+        }
         BeginSteps("REMOVING FROM STEAM", SteamIntegrationService.RemoveStepNames, 0);
         var result = await _runner.RunAsync(
             "Remove from Steam",
@@ -618,7 +621,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         );
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDownloadGe))]
     private async Task DownloadGeAsync()
     {
         if (Preflight?.Discovery is not { } discovery || (discovery.Root ?? ManualRoot(discovery)) is not { } steamRoot)
@@ -728,7 +731,6 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             HasSuccess = false;
             HasWarnings = false;
             ShowSteps = false;
-            IsConfirmingRemove = false;
             LoadChoice(_preflight.SavedChoice(profile));
         }
 
@@ -746,11 +748,13 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             // Before Apply: the actions only show once the page counts as checked.
             HasChecked = true;
             Apply(profile, inspection);
+            _prefixBytes = null;
             if (inspection.Preflight is { Steam: { } steam, Shortcut: { } shortcut, PrefixExists: true })
             {
                 var size = await PrefixSizeAsync(steam, shortcut.UnsignedAppId);
                 if (generation == _checkGeneration && size is { } bytes)
                 {
+                    _prefixBytes = bytes;
                     PrefixText = $"Ready, {DiskInfoService.FormatBytes(bytes)}";
                 }
             }
@@ -1177,12 +1181,24 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         CanRepair = !busy && InSteam && readable && ptReady && !gameRunning && SelectedTool is not null;
         CanRemove = !busy && InSteam && readable && !gameRunning && pf is { StartedBySteam: false };
 
-        ActionHint =
-            busy ? null
-            : !AllReady ? "Finish the requirements below first."
-            : !nameOk ? "Enter a name for the Steam shortcut."
-            : null;
+        ActionHint = DescribeActionHint(busy, AllReady, nameOk, RestartNeeded, canRestart, ConfirmRestart);
     }
+
+    /// <summary>Why the main button is greyed out, when the page doesn't already say so next to it.</summary>
+    internal static string? DescribeActionHint(
+        bool busy,
+        bool allReady,
+        bool nameOk,
+        bool restartNeeded,
+        bool canRestart,
+        bool confirmRestart
+    ) =>
+        busy ? null
+        : !allReady ? "Finish the requirements below first."
+        : !nameOk ? "Enter a name for the Steam shortcut."
+        : restartNeeded && !canRestart ? "Steam has to restart for this, and it can't be restarted right now. See the note at the top."
+        : restartNeeded && !confirmRestart ? "Tick \"Close Steam and open it again\" to go ahead. Steam reopens on its own."
+        : null;
 
     private bool ComputeRestartNeeded()
     {
@@ -1480,6 +1496,9 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     private bool _applying;
     private string? _profileKey;
     private string? _preferredTool;
+
+    /// <summary>The Proton prefix's size from the last check, for the remove dialog.</summary>
+    private long? _prefixBytes;
     private string _failureDetail = "";
     private SteamProfileChoice? _savedChoice;
     private Inspection? _lastInspection;

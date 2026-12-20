@@ -50,4 +50,25 @@ public sealed class SteamSetupViewModelHelpersTests
     {
         Assert.Equal(status, SetupStep.ToStatus(step));
     }
+
+    [Theory]
+    [InlineData(true, false, false, true, false, false, null)]
+    [InlineData(false, false, false, true, true, false, "Finish the requirements below first.")]
+    [InlineData(false, true, false, true, true, false, "Enter a name for the Steam shortcut.")]
+    [InlineData(false, true, true, true, true, false, "Tick \"Close Steam and open it again\" to go ahead. Steam reopens on its own.")]
+    [InlineData(false, true, true, true, false, false, "Steam has to restart for this, and it can't be restarted right now. See the note at the top.")]
+    [InlineData(false, true, true, true, true, true, null)]
+    [InlineData(false, true, true, false, false, false, null)]
+    public void DescribeActionHint_SaysWhyTheMainButtonIsOff(
+        bool busy,
+        bool allReady,
+        bool nameOk,
+        bool restartNeeded,
+        bool canRestart,
+        bool confirmRestart,
+        string? expected
+    )
+    {
+        Assert.Equal(expected, SteamSetupViewModel.DescribeActionHint(busy, allReady, nameOk, restartNeeded, canRestart, confirmRestart));
+    }
 }

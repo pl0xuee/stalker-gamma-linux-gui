@@ -23,6 +23,19 @@ internal sealed class FakeDialogs : IDialogService
         return Task.FromResult(ConfirmResult);
     }
 
+    public Task<bool?> ConfirmWithOptionAsync(
+        string title,
+        string message,
+        string confirmText,
+        string optionText,
+        string? optionHint = null,
+        bool danger = false
+    )
+    {
+        Asked.Add(title);
+        return Task.FromResult<bool?>(ConfirmResult ? false : null);
+    }
+
     public Task<int?> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex)
     {
         Asked.Add(title);

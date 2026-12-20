@@ -21,6 +21,19 @@ public interface IDialogService
         string cancelText = "Cancel"
     );
 
+    /// <summary>
+    /// <see cref="ConfirmAsync"/> with a checkbox under the message for an extra choice, which
+    /// starts unticked. Null when cancelled; otherwise whether the box was ticked.
+    /// </summary>
+    Task<bool?> ConfirmWithOptionAsync(
+        string title,
+        string message,
+        string confirmText,
+        string optionText,
+        string? optionHint = null,
+        bool danger = false
+    );
+
     /// <summary>Index of the button pressed, or null when the dialog was closed without one.</summary>
     Task<int?> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex);
 

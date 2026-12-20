@@ -43,10 +43,10 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
-        <c:PageHeader Eyebrow="INTEGRATION" Title="Steam &amp; Proton"
+        <c:PageHeader Eyebrow="INTEGRATION" Title="Steam &amp; Proton" Margin="0,0,16,16"
                       Description="Adds GAMMA to your Steam library so you can press Play there. Uses Proton and restarts Steam once while it works.">
             <c:PageHeader.Actions>
-                <Button Command="{Binding CheckCommand}" IsVisible="{Binding HasProfile}" IsEnabled="{Binding CanEdit}"
+                <Button Command="{Binding CheckCommand}" IsVisible="{Binding HasProfile}"
                         ToolTip.Tip="Look for Steam, Proton and protontricks again">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <PathIcon Data="{StaticResource Icon.Refresh}"/>
@@ -76,8 +76,8 @@
                 <TextBlock Classes="body muted" Text="Checking Steam, Proton and protontricks…" VerticalAlignment="Center"/>
             </StackPanel>
 
-            <ScrollViewer IsVisible="{Binding ShowContent}">
-                <StackPanel Spacing="16" Margin="0,0,14,8">
+            <ScrollViewer IsVisible="{Binding ShowContent}" Padding="0,0,16,0" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="16" Margin="0,0,0,8">
 
                     <!-- Results and what's in the way -->
                     <c:Callout Severity="Danger" IsVisible="{Binding HasFailure}"
@@ -158,7 +158,7 @@
                                         <c:StatusIcon State="{Binding ComponentsState}"/>
                                         <TextBlock Classes="small" Text="{Binding ComponentsText}" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <Button Classes="ghost small" Command="{Binding VerifyCommand}" IsEnabled="{Binding CanEdit}"
+                                    <Button Classes="ghost small" Command="{Binding VerifyCommand}"
                                             ToolTip.Tip="Read the prefix again to see which components are in it">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <PathIcon Classes="small" Data="{StaticResource Icon.Shield}"/>
@@ -178,17 +178,23 @@
                                     </StackPanel>
                                 </CheckBox>
 
+                                <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding ShowRestartConfirm}"
+                                          IsEnabled="{Binding CanEdit}">
+                                    <TextBlock Classes="small" TextWrapping="Wrap"
+                                               Text="Close Steam and open it again while this runs"/>
+                                </CheckBox>
+
                                 <Grid ColumnDefinitions="*,Auto">
                                     <WrapPanel>
                                         <Button Classes="accent large" Margin="0,0,8,8"
-                                                Command="{Binding SetupCommand}" IsEnabled="{Binding CanSetup}">
+                                                Command="{Binding SetupCommand}">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <PathIcon Data="{StaticResource Icon.Steam}"/>
                                                 <TextBlock Text="{Binding SetupButtonText}"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Classes="large" Margin="0,0,8,8" IsVisible="{Binding InSteam}"
-                                                Command="{Binding RepairCommand}" IsEnabled="{Binding CanRepair}"
+                                                Command="{Binding RepairCommand}"
                                                 ToolTip.Tip="Create the Proton prefix if it's missing and install missing Windows components. Steam keeps running.">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <PathIcon Data="{StaticResource Icon.Wrench}"/>
@@ -198,50 +204,15 @@
                                     </WrapPanel>
                                     <Button Grid.Column="1" Classes="danger large" Margin="8,0,0,8" VerticalAlignment="Top"
                                             IsVisible="{Binding InSteam}"
-                                            Command="{Binding AskRemoveCommand}" IsEnabled="{Binding CanRemove}">
+                                            Command="{Binding RemoveCommand}">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <PathIcon Data="{StaticResource Icon.Trash}"/>
                                             <TextBlock Text="Remove from Steam…"/>
                                         </StackPanel>
                                     </Button>
                                 </Grid>
-                                <StackPanel Spacing="4" Margin="0,-8,0,0">
-                                    <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding ShowRestartConfirm}"
-                                              IsEnabled="{Binding CanEdit}">
-                                        <TextBlock Classes="caption" TextWrapping="Wrap"
-                                                   Text="Close Steam and open it again while this runs"/>
-                                    </CheckBox>
-                                    <TextBlock Classes="caption muted" Text="{Binding ActionHint}" TextWrapping="Wrap"
-                                               IsVisible="{Binding ActionHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                </StackPanel>
-
-                                <Border IsVisible="{Binding IsConfirmingRemove}" Padding="16"
-                                        Background="{StaticResource Brush.DangerTint}" BorderBrush="{StaticResource Brush.DangerEdge}"
-                                        BorderThickness="1" CornerRadius="{StaticResource Radius.Control}">
-                                    <StackPanel Spacing="12">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Classes="strong danger" Text="Remove GAMMA from Steam?"/>
-                                            <TextBlock Classes="small" TextWrapping="Wrap"
-                                                       Text="The shortcut, its Proton setting and its artwork go. Steam closes and opens again if it's running. Your GAMMA install stays as it is."/>
-                                        </StackPanel>
-                                        <CheckBox IsChecked="{Binding DeletePrefix}" IsVisible="{Binding PrefixReady}">
-                                            <StackPanel Spacing="1">
-                                                <TextBlock Classes="small" Text="{Binding DeletePrefixText}"/>
-                                                <TextBlock Classes="caption muted" TextWrapping="Wrap"
-                                                           Text="It holds the Windows components. Adding GAMMA to Steam again makes a new one."/>
-                                            </StackPanel>
-                                        </CheckBox>
-                                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                                            <Button Content="Cancel" Command="{Binding CancelRemoveCommand}"/>
-                                            <Button Classes="danger" Command="{Binding RemoveCommand}" IsEnabled="{Binding CanRemove}">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <PathIcon Data="{StaticResource Icon.Trash}"/>
-                                                    <TextBlock Text="Remove from Steam"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
+                                <TextBlock Classes="caption muted" Text="{Binding ActionHint}" TextWrapping="Wrap" Margin="0,-8,0,0"
+                                           IsVisible="{Binding ActionHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                         </StackPanel>
                     </c:HeroCard>
@@ -371,7 +342,7 @@
                                 <st:RequirementRowView.Footer>
                                     <Panel IsVisible="{Binding HasSteamFolder}">
                                         <Button Classes="small" IsVisible="{Binding !IsDownloadingGe}"
-                                                Command="{Binding DownloadGeCommand}" IsEnabled="{Binding CanDownloadGe}"
+                                                Command="{Binding DownloadGeCommand}"
                                                 ToolTip.Tip="A community build of Proton with extra fixes. About 500 MB, unpacked into Steam's compatibility tools folder.">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <PathIcon Classes="small" Data="{StaticResource Icon.Download}"/>

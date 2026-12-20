@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Media;
 
 namespace StalkerGamma.Gui.Services;
 
@@ -31,6 +33,40 @@ public sealed class AvaloniaDialogService(LogService log) : IDialogService
             defaultIndex: danger ? 0 : 1
         );
         return picked == 1;
+    }
+
+    public async Task<bool?> ConfirmWithOptionAsync(
+        string title,
+        string message,
+        string confirmText,
+        string optionText,
+        string? optionHint = null,
+        bool danger = false
+    )
+    {
+        if (PathPicker.MainWindow() is not { } owner)
+        {
+            return null;
+        }
+        var label = new TextBlock { Text = optionText, TextWrapping = TextWrapping.Wrap };
+        label.Classes.Add("small");
+        var text = new StackPanel { Spacing = 1, Children = { label } };
+        if (!string.IsNullOrEmpty(optionHint))
+        {
+            var hint = new TextBlock { Text = optionHint, TextWrapping = TextWrapping.Wrap };
+            hint.Classes.AddRange(["caption", "muted"]);
+            text.Children.Add(hint);
+        }
+        var option = new CheckBox { Content = text };
+        var picked = await ConfirmDialog.ShowAsync(
+            owner,
+            title,
+            message,
+            [new DialogButton("Cancel"), new DialogButton(confirmText, danger ? "danger" : "accent")],
+            defaultIndex: danger ? 0 : 1,
+            option
+        );
+        return picked == 1 ? option.IsChecked == true : null;
     }
 
     public Task<int?> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex)

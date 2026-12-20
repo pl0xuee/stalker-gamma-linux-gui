@@ -32,14 +32,16 @@ public static class ConfirmDialog
     /// <summary>
     /// Shows the dialog over <paramref name="owner"/> and returns the index of the button pressed,
     /// or null when it was dismissed. Escape and a click on the dimmed area dismiss it; Enter presses
-    /// the focused button, which starts as <paramref name="defaultIndex"/>.
+    /// the focused button, which starts as <paramref name="defaultIndex"/>. <paramref name="extra"/>,
+    /// such as a checkbox, goes between the message and the buttons.
     /// </summary>
     public static Task<int?> ShowAsync(
         Window owner,
         string title,
         string message,
         IReadOnlyList<DialogButton> buttons,
-        int defaultIndex
+        int defaultIndex,
+        Control? extra = null
     )
     {
         if (owner.FindControl<Panel>(LayerName) is not { } layer)
@@ -90,10 +92,13 @@ public static class ConfirmDialog
         var body = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
         body.Classes.Add("body");
 
-        var card = new Border
+        var content = new StackPanel { Spacing = 16, Children = { heading, body } };
+        if (extra is not null)
         {
-            Child = new StackPanel { Spacing = 16, Children = { heading, body, row } },
-        };
+            content.Children.Add(extra);
+        }
+        content.Children.Add(row);
+        var card = new Border { Child = content };
         card.Classes.Add("dialog");
         // Tab stays inside the dialog; the page behind is not reachable until it closes.
         KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.Cycle);
