@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <ControlTheme x:Key="{x:Type c:EmptyState}" TargetType="c:EmptyState">
+        <Setter Property="Icon" Value="{StaticResource Icon.Radiation}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Padding" Value="24" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Margin="{TemplateBinding Padding}" Spacing="8" MaxWidth="420">
+                    <PathIcon Classes="hero subtle" HorizontalAlignment="Center" Margin="0,0,0,8"
+                              Data="{TemplateBinding Icon}"
+                              IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="title" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="{TemplateBinding Title}"
+                               IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="caption muted" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="{TemplateBinding Message}"
+                               IsVisible="{TemplateBinding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ContentPresenter HorizontalAlignment="Center" Margin="0,8,0,0"
+                                      Content="{TemplateBinding Action}"
+                                      IsVisible="{TemplateBinding Action, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

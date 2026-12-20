@@ -1,0 +1,104 @@
+<!--
+    Zone PDA surface patterns. Compose these with the controls in Controls/ (HeroCard, Callout,
+    PageHeader, EmptyState, StatusIcon, ProgressPanel, ModProgressGrid).
+
+    Border.card      Card surface: Card fill, hairline, radius 6, 20px padding. Never nest cards;
+                     inside a card use Border.divider, Expander.flat or Border.inset instead.
+    Border.inset     Sunken well for paths and command lines: Inset fill, hairline, radius 4,
+                     padding 10,6. Text inside is mono by default.
+    Border.chip      Small mono value tag ("38.6 GB", "v0.2.0"): Inset fill, hairline, radius 3.
+    Border.pill      Status label, UPPERCASE content: radius 3, 12px SemiBold tracked.
+                     chip and pill take one variant class: success, danger, amber, info
+                     (tint fill, variant text, variant edge).
+    Border.divider   1px horizontal hairline. Border.vdivider is the vertical one.
+    Border.row       A 34px list row with a hairline under it that lights up on hover.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="Padding" Value="{StaticResource Pad.Card}" />
+    </Style>
+
+    <Style Selector="Border.inset">
+        <Setter Property="Background" Value="{StaticResource Brush.Inset}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Control}" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="TextElement.FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="TextElement.FontSize" Value="{StaticResource FontSize.Caption}" />
+    </Style>
+
+    <Style Selector="Border.chip">
+        <Setter Property="Background" Value="{StaticResource Brush.Inset}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Chip}" />
+        <Setter Property="Padding" Value="{StaticResource Pad.Chip}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextElement.FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="TextElement.FontSize" Value="{StaticResource FontSize.Caption}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Text}" />
+    </Style>
+
+    <Style Selector="Border.pill">
+        <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Chip}" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="TextElement.FontSize" Value="{StaticResource FontSize.Caption}" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+        <Setter Property="TextElement.LetterSpacing" Value="0.5" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Muted}" />
+    </Style>
+
+    <Style Selector="Border.chip.success, Border.pill.success">
+        <Setter Property="Background" Value="{StaticResource Brush.SuccessTint}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.SuccessEdge}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Success}" />
+    </Style>
+    <Style Selector="Border.chip.danger, Border.pill.danger">
+        <Setter Property="Background" Value="{StaticResource Brush.DangerTint}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.DangerEdge}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Danger}" />
+    </Style>
+    <Style Selector="Border.chip.amber, Border.pill.amber">
+        <Setter Property="Background" Value="{StaticResource Brush.AmberTint}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.AmberEdge}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Amber}" />
+    </Style>
+    <Style Selector="Border.chip.info, Border.pill.info">
+        <Setter Property="Background" Value="{StaticResource Brush.InfoTint}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.InfoEdge}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Info}" />
+    </Style>
+
+    <Style Selector="Border.row">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="Border.row:pointerover">
+        <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+    </Style>
+
+    <Style Selector="Border.divider">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Border.vdivider">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="Background" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+</Styles>

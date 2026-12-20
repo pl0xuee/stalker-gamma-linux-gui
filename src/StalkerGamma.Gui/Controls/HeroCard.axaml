@@ -1,0 +1,45 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <ControlTheme x:Key="{x:Type c:HeroCard}" TargetType="c:HeroCard">
+        <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="{StaticResource Pad.Hero}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <!-- Corner brackets sit exactly on the square frame's corners -->
+                    <Panel IsHitTestVisible="False" Opacity="0.7">
+                        <Panel.Styles>
+                            <Style Selector="Path">
+                                <Setter Property="Width" Value="10" />
+                                <Setter Property="Height" Value="10" />
+                                <Setter Property="Stroke" Value="{StaticResource Brush.Amber}" />
+                                <Setter Property="StrokeThickness" Value="1.5" />
+                            </Style>
+                        </Panel.Styles>
+                        <Path HorizontalAlignment="Left" VerticalAlignment="Top" Data="M0.75,10 V0.75 H10" />
+                        <Path HorizontalAlignment="Right" VerticalAlignment="Top" Data="M0,0.75 H9.25 V10" />
+                        <Path HorizontalAlignment="Left" VerticalAlignment="Bottom" Data="M0.75,0 V9.25 H10" />
+                        <Path HorizontalAlignment="Right" VerticalAlignment="Bottom" Data="M0,9.25 H9.25 V0" />
+                    </Panel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

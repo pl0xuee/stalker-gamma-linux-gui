@@ -1,0 +1,131 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <!-- Column layout shared by the header and every row: MOD 2* / PHASE / PROGRESS * / DETAIL -->
+    <ControlTheme x:Key="{x:Type c:ModProgressGrid}" TargetType="c:ModProgressGrid">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Classes="card" Padding="0" ClipToBounds="True">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="20,14,14,12">
+                            <TextBlock Classes="title" VerticalAlignment="Center" Text="{TemplateBinding Title}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <ToggleButton x:Name="PART_FilterActive" Classes="ghost small">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="Active" />
+                                        <TextBlock Classes="mono" VerticalAlignment="Center"
+                                                   Text="{Binding ActiveCount, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton x:Name="PART_FilterAll" Classes="ghost small">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="All" />
+                                        <TextBlock Classes="mono" VerticalAlignment="Center"
+                                                   Text="{Binding TotalCount, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton x:Name="PART_FilterFailed" Classes="ghost small">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="Failed" />
+                                        <TextBlock Classes="mono" VerticalAlignment="Center"
+                                                   Text="{Binding FailedCount, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border DockPanel.Dock="Top" Padding="20,0" Height="30"
+                                BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="0,1">
+                            <Grid>
+                                <Grid.Styles>
+                                    <Style Selector="TextBlock">
+                                        <Setter Property="FontSize" Value="{StaticResource FontSize.Eyebrow}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="LetterSpacing" Value="{StaticResource Tracking.Header}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                    </Style>
+                                </Grid.Styles>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" MinWidth="180" />
+                                    <ColumnDefinition Width="112" />
+                                    <ColumnDefinition Width="*" MinWidth="120" />
+                                    <ColumnDefinition Width="100" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="MOD" />
+                                <TextBlock Grid.Column="1" Text="PHASE" />
+                                <TextBlock Grid.Column="2" Text="PROGRESS" />
+                                <TextBlock Grid.Column="3" Text="DETAIL" HorizontalAlignment="Right" />
+                            </Grid>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{TemplateBinding Rows}">
+                            <ItemsControl.Template>
+                                <ControlTemplate>
+                                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.DataTemplates>
+                                <DataTemplate x:DataType="c:ModProgressEntry" x:CompileBindings="True">
+                                    <Border Classes="row" Padding="20,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2*" MinWidth="180" />
+                                                <ColumnDefinition Width="112" />
+                                                <ColumnDefinition Width="*" MinWidth="120" />
+                                                <ColumnDefinition Width="100" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Classes="small" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding Name}" ToolTip.Tip="{Binding Name}" />
+                                            <Border Grid.Column="1" Classes="pill"
+                                                    Classes.amber="{Binding IsActive}"
+                                                    Classes.success="{Binding IsDone}"
+                                                    Classes.danger="{Binding IsFailed}">
+                                                <TextBlock Text="{Binding PillText}" />
+                                            </Border>
+                                            <ProgressBar Grid.Column="2" Classes="thin" Margin="0,0,16,0"
+                                                         Minimum="0" Maximum="1"
+                                                         Classes.success="{Binding IsDone}"
+                                                         Value="{Binding Progress}"
+                                                         IsIndeterminate="{Binding IsIndeterminate}"
+                                                         IsVisible="{Binding ShowsBar}" />
+                                            <TextBlock Grid.Column="2" Grid.ColumnSpan="2" Classes="caption danger"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       Text="{Binding Error}" ToolTip.Tip="{Binding Error}"
+                                                       IsVisible="{Binding IsFailed}" />
+                                            <TextBlock Grid.Column="3" Classes="mono muted"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                       Text="{Binding Detail}"
+                                                       IsVisible="{Binding !IsFailed}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                                <DataTemplate x:DataType="c:ModProgressSummary" x:CompileBindings="True">
+                                    <Button Classes="ghost row" Command="{Binding ShowAllCommand}"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            CornerRadius="0" Padding="20,0" MinHeight="34">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <PathIcon Classes="success" Data="{StaticResource Icon.Check}" />
+                                            <TextBlock Grid.Column="1" Classes="small" Margin="10,0,0,0"
+                                                       VerticalAlignment="Center" Text="{Binding Text}" />
+                                            <TextBlock Grid.Column="2" Classes="caption amber"
+                                                       VerticalAlignment="Center" Text="Show all" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.DataTemplates>
+                        </ItemsControl>
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

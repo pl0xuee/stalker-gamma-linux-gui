@@ -1,0 +1,25 @@
+<!--
+    Templates for the shared controls in this folder. Merged once from App.axaml.
+
+    HeroCard         ContentControl. The page's primary card, framed by amber corner brackets.
+    Callout          Severity (Info | Warning | Danger | Success), Title, Message, Actions, Icon,
+                     IsDismissible, DismissCommand. Every banner on every page.
+    PageHeader       Eyebrow, Title, Description, Meta (chips; hidden when empty), Actions.
+    EmptyState       Icon (trefoil by default), Title, Message, Action.
+    StatusIcon       State (Pending | Running | Ok | Failed | Skipped | Warning), 16px.
+    ProgressPanel    Eyebrow, Stage, Fraction (null = indeterminate), Completed/Total/ItemsLabel,
+                     BytesDone/BytesTotal, BytesPerSecond, Remaining, CurrentItem, CancelCommand.
+    ModProgressGrid  ItemsSource of per-mod rows, Filter (Active | All | Failed), Title.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/HeroCard.axaml" />
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/Callout.axaml" />
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/PageHeader.axaml" />
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/EmptyState.axaml" />
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/StatusIcon.axaml" />
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/ProgressPanel.axaml" />
+        <ResourceInclude Source="avares://StalkerGamma.Gui/Controls/ModProgressGrid.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

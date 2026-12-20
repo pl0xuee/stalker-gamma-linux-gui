@@ -1,0 +1,572 @@
+<!--
+    Zone PDA control styles. Every value comes from Tokens.axaml.
+
+    Text        TextBlock classes (also apply to SelectableTextBlock):
+                  display 26 SemiBold (page title)      title 17 SemiBold (card/section title)
+                  body 14     strong 14 SemiBold     small 13 (secondary copy)     caption 12 (help)
+                  eyebrow 11 SemiBold tracked amber, written in UPPERCASE
+                  mono 12 monospace (paths, versions, sizes)     readout 28 mono amber (big percentage)
+                Colour modifiers, last so they win: muted subtle success danger info amber.
+    Icons       PathIcon renders Icons.axaml geometries on their 24-unit grid, so every glyph keeps
+                the same optical size and stroke (glyphs inside Fluent templates keep Fluent's
+                stretching theme, Zone.StretchedIcon). 16px by default; classes small 12, callout 18,
+                large 24, hero 48. Same colour modifiers as text. Inherits Foreground otherwise.
+    Buttons     Button: secondary. Classes accent (one per page per state), ghost, danger (every
+                Delete/Discard/Remove), icon (32x32 ghost square holding a PathIcon), and the size
+                modifiers small / large. Leading icon: StackPanel Horizontal Spacing 8 > PathIcon + text.
+                ToggleButton.ghost: quiet toggle that turns amber-tinted when checked (filters).
+    Inputs      TextBox, ComboBox, NumericUpDown, CheckBox, RadioButton, ToolTip: Fluent templates
+                recoloured through Tokens. Focus is a 1px amber border; keyboard focus
+                elsewhere is a 2px amber ring (AdornerLayer).
+    Expander    Own template: a card-like header bar (14 SemiBold, chevron on the right) above
+                transparent content. Expander.flat drops the bar for use inside a card.
+    Lists       ListBox items: Raised on hover, Selected with a 3px amber bar when selected.
+                ListBox.nav (rail): item TextBlock.nav-label, TextBlock.nav-hint, PathIcon.nav-icon,
+                optional Border.badge. ListBox.log: terminal-green log pane.
+    DataGrid    Muted tracked headers on a hairline, hover Raised, amber-barred selection, no
+                focus rectangles, no vertical lines. Rows 34px.
+    Progress    ProgressBar 6px amber on an inset track; ProgressBar.thin is 4px, .success is green.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Styles.Resources>
+        <ResourceDictionary>
+            <!-- Fluent's PathIcon stretches the path to its own bounds, which makes a dot look as
+                 big as a folder. Keeping the 24-unit canvas preserves the drawn proportions. -->
+            <ControlTheme x:Key="{x:Type PathIcon}" TargetType="PathIcon">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Width" Value="{StaticResource IconSize.Inline}" />
+                <Setter Property="Height" Value="{StaticResource IconSize.Inline}" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}">
+                            <Viewbox Stretch="Uniform">
+                                <Canvas Width="24" Height="24">
+                                    <Path Fill="{TemplateBinding Foreground}" Data="{TemplateBinding Data}" />
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+
+            <!-- Fluent's own stretching icon, for the glyphs inside Fluent templates: their paths are
+                 drawn on 20- and 2048-unit grids and vanish on the 24-unit canvas above. -->
+            <ControlTheme x:Key="Zone.StretchedIcon" TargetType="PathIcon">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Width" Value="{StaticResource IconSize.Inline}" />
+                <Setter Property="Height" Value="{StaticResource IconSize.Inline}" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}">
+                            <Viewbox Width="{TemplateBinding Width}" Height="{TemplateBinding Height}">
+                                <Path Fill="{TemplateBinding Foreground}" Data="{TemplateBinding Data}" Stretch="Uniform" />
+                            </Viewbox>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+
+            <ControlTheme x:Key="Zone.ExpanderHeader" TargetType="ToggleButton">
+                <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+                <Setter Property="Padding" Value="16,12" />
+                <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border x:Name="Root"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <ContentPresenter x:Name="PART_ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                <PathIcon x:Name="Chevron" Grid.Column="1" Margin="12,0,0,0"
+                                          Data="{StaticResource Icon.ChevronDown}"
+                                          Foreground="{StaticResource Brush.Muted}" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:pointerover /template/ Border#Root">
+                    <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+                </Style>
+                <Style Selector="^:pointerover /template/ PathIcon#Chevron">
+                    <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                </Style>
+                <Style Selector="^:checked /template/ PathIcon#Chevron">
+                    <Setter Property="Data" Value="{StaticResource Icon.ChevronUp}" />
+                </Style>
+                <Style Selector="^:focus-visible /template/ Border#Root">
+                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Amber}" />
+                </Style>
+                <Style Selector="^:disabled">
+                    <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Style>
+                <Style Selector="^:disabled /template/ PathIcon#Chevron">
+                    <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+                </Style>
+            </ControlTheme>
+
+            <ControlTheme x:Key="Zone.ExpanderHeaderFlat" TargetType="ToggleButton"
+                          BasedOn="{StaticResource Zone.ExpanderHeader}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="0" />
+                <Setter Property="Padding" Value="0,6" />
+                <Style Selector="^:pointerover /template/ Border#Root">
+                    <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="^:focus-visible /template/ Border#Root">
+                    <Setter Property="BorderThickness" Value="0,0,0,1" />
+                </Style>
+            </ControlTheme>
+
+            <ControlTheme x:Key="{x:Type Expander}" TargetType="Expander">
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="0,12,0,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Top" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <DockPanel>
+                            <ToggleButton x:Name="ExpanderHeader"
+                                          DockPanel.Dock="Top"
+                                          IsEnabled="{TemplateBinding IsEnabled}"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                            <Border x:Name="ExpanderContent"
+                                    IsVisible="{TemplateBinding IsExpanded}"
+                                    Background="{TemplateBinding Background}"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="PART_ContentPresenter"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^ /template/ ToggleButton#ExpanderHeader">
+                    <Setter Property="Theme" Value="{StaticResource Zone.ExpanderHeader}" />
+                </Style>
+                <Style Selector="^.flat /template/ ToggleButton#ExpanderHeader">
+                    <Setter Property="Theme" Value="{StaticResource Zone.ExpanderHeaderFlat}" />
+                </Style>
+            </ControlTheme>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <Style Selector="ComboBox /template/ PathIcon, ScrollBar /template/ PathIcon, ButtonSpinner /template/ PathIcon, TextBox /template/ PathIcon, DropDownButton /template/ PathIcon, SplitButton /template/ PathIcon">
+        <Setter Property="Theme" Value="{StaticResource Zone.StretchedIcon}" />
+    </Style>
+
+    <Style Selector="Window">
+        <Setter Property="Background" Value="{StaticResource Brush.Bg}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+    </Style>
+
+    <!-- Keyboard focus ring: 2px amber over the control's own edge. It stays inside the control
+         because the adorner layer misplaces adorners that carry a negative margin. -->
+    <Style Selector="AdornerLayer">
+        <Setter Property="DefaultFocusAdorner">
+            <FocusAdornerTemplate>
+                <Border BorderBrush="{StaticResource Brush.Amber}" BorderThickness="2"
+                        CornerRadius="{StaticResource Radius.Control}" />
+            </FocusAdornerTemplate>
+        </Setter>
+    </Style>
+
+    <!-- Type -->
+    <Style Selector=":is(TextBlock).display">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Display}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+    </Style>
+    <Style Selector=":is(TextBlock).title">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Title}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+    </Style>
+    <Style Selector=":is(TextBlock).body">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector=":is(TextBlock).strong">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector=":is(TextBlock).small">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector=":is(TextBlock).caption">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector=":is(TextBlock).eyebrow">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Eyebrow}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="{StaticResource Tracking.Eyebrow}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+    </Style>
+    <Style Selector=":is(TextBlock).mono">
+        <Setter Property="FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
+    </Style>
+    <Style Selector=":is(TextBlock).readout">
+        <Setter Property="FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Readout}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+    </Style>
+    <Style Selector=":is(TextBlock).muted">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+    </Style>
+    <Style Selector=":is(TextBlock).subtle">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+    </Style>
+    <Style Selector=":is(TextBlock).success">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+    </Style>
+    <Style Selector=":is(TextBlock).danger">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+    </Style>
+    <Style Selector=":is(TextBlock).info">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
+    </Style>
+    <Style Selector=":is(TextBlock).amber">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+    </Style>
+
+    <!-- Icons -->
+    <Style Selector="PathIcon.small">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+    </Style>
+    <Style Selector="PathIcon.callout">
+        <Setter Property="Width" Value="{StaticResource IconSize.Callout}" />
+        <Setter Property="Height" Value="{StaticResource IconSize.Callout}" />
+    </Style>
+    <Style Selector="PathIcon.large">
+        <Setter Property="Width" Value="{StaticResource IconSize.Large}" />
+        <Setter Property="Height" Value="{StaticResource IconSize.Large}" />
+    </Style>
+    <Style Selector="PathIcon.hero">
+        <Setter Property="Width" Value="{StaticResource IconSize.Hero}" />
+        <Setter Property="Height" Value="{StaticResource IconSize.Hero}" />
+    </Style>
+    <Style Selector="PathIcon.muted">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+    </Style>
+    <Style Selector="PathIcon.subtle">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+    </Style>
+    <Style Selector="PathIcon.success">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+    </Style>
+    <Style Selector="PathIcon.danger">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+    </Style>
+    <Style Selector="PathIcon.info">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
+    </Style>
+    <Style Selector="PathIcon.amber">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+    </Style>
+
+    <!-- Buttons. Variant colours are set on the template's presenter so they also beat Fluent's
+         own :pointerover / :pressed / :disabled presenter styles. -->
+    <Style Selector="Button, ToggleButton, RepeatButton">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Control}" />
+    </Style>
+    <Style Selector="Button.accent">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.ghost, Button.icon">
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Selected}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+        </Style>
+    </Style>
+    <Style Selector="Button.icon">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style Selector="Button.danger">
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.DangerBorder}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.DangerTint}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.DangerEdge}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.DangerTint}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.DangerBorder}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+        </Style>
+    </Style>
+
+    <Style Selector="Button.small, ToggleButton.small">
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="{StaticResource Pad.ControlSmall}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
+    </Style>
+    <Style Selector="Button.icon.small">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.large">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="22,10" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Large}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="ToggleButton.ghost">
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Selected}" />
+        </Style>
+        <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.AmberTint}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.AmberEdge}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+        </Style>
+        <Style Selector="^:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource Brush.AmberHover}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+        </Style>
+    </Style>
+
+    <!-- Inputs -->
+    <Style Selector="TextBox, ComboBox, NumericUpDown">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Control}" />
+    </Style>
+    <Style Selector="TextBox.mono">
+        <Setter Property="FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
+    </Style>
+    <Style Selector="NumericUpDown /template/ ButtonSpinner">
+        <Setter Property="Background" Value="{StaticResource Brush.Inset}" />
+    </Style>
+    <!-- Square for the same reason as OverlayCornerRadius in Tokens -->
+    <Style Selector="ToolTip">
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+
+    <!-- Progress -->
+    <Style Selector="ProgressBar">
+        <Setter Property="Background" Value="{StaticResource Brush.Inset}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Amber}" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="MinHeight" Value="6" />
+        <Setter Property="Height" Value="6" />
+    </Style>
+    <!-- Fluent gives horizontal bars a 200px minimum, which overflows grid cells -->
+    <Style Selector="ProgressBar:horizontal">
+        <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style Selector="ProgressBar.success">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+    </Style>
+    <Style Selector="ProgressBar.thin">
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="MinHeight" Value="4" />
+        <Setter Property="Height" Value="4" />
+    </Style>
+
+    <!-- Lists -->
+    <Style Selector="ListBox">
+        <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="Padding" Value="0,4" />
+    </Style>
+    <Style Selector="ListBoxItem">
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Raised}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Selected}" />
+        </Style>
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.SelectedRow}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.SelectedRowHover}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Subtle}" />
+        </Style>
+    </Style>
+
+    <!-- Nav rail -->
+    <Style Selector="ListBox.nav">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem">
+        <Setter Property="Padding" Value="20,10,16,10" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.NavSelected}" />
+        </Style>
+        <Style Selector="^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.NavSelected}" />
+        </Style>
+        <Style Selector="^ TextBlock.nav-label">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="{StaticResource Tracking.Header}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        </Style>
+        <Style Selector="^ TextBlock.nav-hint">
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Eyebrow}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        </Style>
+        <Style Selector="^ PathIcon.nav-icon">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        </Style>
+        <Style Selector="^:pointerover TextBlock.nav-label, ^:pointerover PathIcon.nav-icon">
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Text}" />
+        </Style>
+        <Style Selector="^:selected TextBlock.nav-label, ^:selected PathIcon.nav-icon">
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Amber}" />
+        </Style>
+        <Style Selector="^:disabled TextBlock.nav-label, ^:disabled PathIcon.nav-icon, ^:disabled TextBlock.nav-hint">
+            <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.Subtle}" />
+        </Style>
+    </Style>
+    <Style Selector="Border.badge">
+        <Setter Property="Background" Value="{StaticResource Brush.Amber}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="MinHeight" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.OnAmber}" />
+        <Setter Property="TextElement.FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="TextElement.FontSize" Value="{StaticResource FontSize.Eyebrow}" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Log pane -->
+    <Style Selector="ListBox.log">
+        <Setter Property="Background" Value="{StaticResource Brush.TerminalBg}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="0,4" />
+        <Setter Property="FontFamily" Value="{StaticResource FontFamily.Mono}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Terminal}" />
+    </Style>
+    <Style Selector="ListBox.log ListBoxItem">
+        <Setter Property="Padding" Value="12,1" />
+        <Setter Property="MinHeight" Value="0" />
+        <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Terminal}" />
+        </Style>
+        <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^:selected /template/ ContentPresenter#PART_ContentPresenter, ^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource Brush.Rail}" />
+            <Setter Property="Foreground" Value="{StaticResource Brush.Terminal}" />
+        </Style>
+    </Style>
+
+    <!-- DataGrid -->
+    <Style Selector="DataGrid">
+        <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource Brush.Hairline}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+    </Style>
+    <Style Selector="DataGrid /template/ Border#DataGridBorder">
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="DataGridColumnHeader">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Eyebrow}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="{StaticResource Tracking.Header}" />
+        <Setter Property="Padding" Value="12,8,4,8" />
+        <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="DataGridColumnHeader /template/ Rectangle#VerticalSeparator">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="DataGridRow">
+        <Setter Property="MinHeight" Value="34" />
+    </Style>
+</Styles>

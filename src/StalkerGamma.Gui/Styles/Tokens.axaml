@@ -1,0 +1,446 @@
+<!--
+    Zone PDA design tokens. The only place literal colours, sizes and spacings live.
+
+    Colour     Brush.<Name> (SolidColorBrush) with a matching Color.<Name> (Color).
+               Surfaces  Bg, BgGlow (content area), Rail, Card, Raised (hover), Selected, Inset (inputs, tracks)
+               Lines     Hairline (dividers), Border (control borders), BorderHover. Focus is Amber.
+               Text      Text, Muted (secondary, placeholders), Subtle (disabled, or 14px and up only)
+               Contrast  Text 11.3:1 and Muted 5.0:1 on Card (worst surface); Subtle 3.3:1 on Card;
+                         Amber 7.4:1 on Card; OnAmber 8.6:1 on Amber; Danger/Success/Info 5.1/7.0/6.7:1
+                         on their tints. Keep body text at 4.5:1 or better when adding colours.
+               Accent    Amber, AmberHover, AmberPressed, AmberTint, OnAmber (text on amber)
+               Semantic  Success/SuccessTint, Danger/DangerTint/DangerBorder, Info/InfoTint,
+                         Warning/WarningTint (= Amber/AmberTint)
+                         <Variant>Edge = the variant colour at 40%, for callout and chip borders
+               Log       Terminal on TerminalBg
+               Selection Brush.SelectedRow(Hover): Selected with a 3px amber left bar (lists, grids);
+                         Brush.NavSelected: AmberTint at 60% with the same bar (nav rail)
+    Type       FontSize.Display 26, Title 17, Body 14, Small 13, Caption 12, Eyebrow 11, Readout 28;
+               FontFamily.Mono; Tracking.Eyebrow 2.5, Tracking.Header 1.5. Use the TextBlock classes
+               in Controls.axaml rather than these directly.
+    Spacing    Space.4/8/12/16/24/32 (double); Pad.Page, Pad.Card, Pad.Hero, Pad.Control,
+               Pad.ControlSmall, Pad.Chip, Gap.Section (Thickness); Radius.Control/Card/Chip.
+    Icons      IconSize.Inline 16, Callout 18, Large 24, Hero 48.
+    Layout     Size.PageMaxWidth 1280.
+
+    The lower half rewires Fluent's own resource keys to these tokens so stock controls pick up
+    the palette without template changes. The Zone* keys at the end are aliases for views that
+    have not moved to the Brush.* names yet; integration deletes them.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Surfaces -->
+    <Color x:Key="Color.Bg">#101412</Color>
+    <Color x:Key="Color.BgGlowCenter">#151B17</Color>
+    <Color x:Key="Color.BgGlowEdge">#0F1311</Color>
+    <Color x:Key="Color.Rail">#161C18</Color>
+    <Color x:Key="Color.Card">#1C2420</Color>
+    <Color x:Key="Color.Raised">#232D27</Color>
+    <Color x:Key="Color.Selected">#2A3426</Color>
+    <Color x:Key="Color.SelectedHover">#303B2C</Color>
+    <Color x:Key="Color.Inset">#0D110F</Color>
+
+    <!-- Lines -->
+    <Color x:Key="Color.Hairline">#2C362E</Color>
+    <Color x:Key="Color.Border">#64756A</Color>
+    <Color x:Key="Color.BorderHover">#7A8B7D</Color>
+
+    <!-- Text -->
+    <Color x:Key="Color.Text">#D6DCCE</Color>
+    <Color x:Key="Color.Muted">#8A9484</Color>
+    <Color x:Key="Color.Subtle">#6B7467</Color>
+
+    <!-- Accent -->
+    <Color x:Key="Color.Amber">#E8A33D</Color>
+    <Color x:Key="Color.AmberHover">#F4B95A</Color>
+    <Color x:Key="Color.AmberPressed">#C98A2B</Color>
+    <Color x:Key="Color.AmberTint">#2E2617</Color>
+    <Color x:Key="Color.AmberEdge">#66E8A33D</Color>
+    <Color x:Key="Color.OnAmber">#171310</Color>
+
+    <!-- Semantic -->
+    <Color x:Key="Color.Success">#8DBF6A</Color>
+    <Color x:Key="Color.SuccessTint">#1F2A1C</Color>
+    <Color x:Key="Color.SuccessEdge">#668DBF6A</Color>
+    <Color x:Key="Color.Danger">#E0705C</Color>
+    <Color x:Key="Color.DangerTint">#2E1C19</Color>
+    <Color x:Key="Color.DangerBorder">#5A2C25</Color>
+    <Color x:Key="Color.DangerEdge">#66E0705C</Color>
+    <Color x:Key="Color.Info">#7FB2C4</Color>
+    <Color x:Key="Color.InfoTint">#18262B</Color>
+    <Color x:Key="Color.InfoEdge">#667FB2C4</Color>
+
+    <!-- Log -->
+    <Color x:Key="Color.Terminal">#9FB694</Color>
+    <Color x:Key="Color.TerminalBg">#0C100E</Color>
+
+    <SolidColorBrush x:Key="Brush.Bg" Color="{StaticResource Color.Bg}" />
+    <RadialGradientBrush x:Key="Brush.BgGlow" Center="70%,0%" GradientOrigin="70%,0%" RadiusX="80%" RadiusY="110%">
+        <GradientStop Offset="0" Color="{StaticResource Color.BgGlowCenter}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.BgGlowEdge}" />
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="Brush.Rail" Color="{StaticResource Color.Rail}" />
+    <SolidColorBrush x:Key="Brush.Card" Color="{StaticResource Color.Card}" />
+    <SolidColorBrush x:Key="Brush.Raised" Color="{StaticResource Color.Raised}" />
+    <SolidColorBrush x:Key="Brush.Selected" Color="{StaticResource Color.Selected}" />
+    <SolidColorBrush x:Key="Brush.Inset" Color="{StaticResource Color.Inset}" />
+
+    <SolidColorBrush x:Key="Brush.Hairline" Color="{StaticResource Color.Hairline}" />
+    <SolidColorBrush x:Key="Brush.Border" Color="{StaticResource Color.Border}" />
+    <SolidColorBrush x:Key="Brush.BorderHover" Color="{StaticResource Color.BorderHover}" />
+
+    <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" />
+    <SolidColorBrush x:Key="Brush.Muted" Color="{StaticResource Color.Muted}" />
+    <SolidColorBrush x:Key="Brush.Subtle" Color="{StaticResource Color.Subtle}" />
+
+    <SolidColorBrush x:Key="Brush.Amber" Color="{StaticResource Color.Amber}" />
+    <SolidColorBrush x:Key="Brush.AmberHover" Color="{StaticResource Color.AmberHover}" />
+    <SolidColorBrush x:Key="Brush.AmberPressed" Color="{StaticResource Color.AmberPressed}" />
+    <SolidColorBrush x:Key="Brush.AmberTint" Color="{StaticResource Color.AmberTint}" />
+    <SolidColorBrush x:Key="Brush.AmberEdge" Color="{StaticResource Color.AmberEdge}" />
+    <SolidColorBrush x:Key="Brush.OnAmber" Color="{StaticResource Color.OnAmber}" />
+
+    <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" />
+    <SolidColorBrush x:Key="Brush.SuccessTint" Color="{StaticResource Color.SuccessTint}" />
+    <SolidColorBrush x:Key="Brush.SuccessEdge" Color="{StaticResource Color.SuccessEdge}" />
+    <SolidColorBrush x:Key="Brush.Danger" Color="{StaticResource Color.Danger}" />
+    <SolidColorBrush x:Key="Brush.DangerTint" Color="{StaticResource Color.DangerTint}" />
+    <SolidColorBrush x:Key="Brush.DangerBorder" Color="{StaticResource Color.DangerBorder}" />
+    <SolidColorBrush x:Key="Brush.DangerEdge" Color="{StaticResource Color.DangerEdge}" />
+    <SolidColorBrush x:Key="Brush.Info" Color="{StaticResource Color.Info}" />
+    <SolidColorBrush x:Key="Brush.InfoTint" Color="{StaticResource Color.InfoTint}" />
+    <SolidColorBrush x:Key="Brush.InfoEdge" Color="{StaticResource Color.InfoEdge}" />
+    <StaticResource x:Key="Brush.Warning" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="Brush.WarningTint" ResourceKey="Brush.AmberTint" />
+    <StaticResource x:Key="Brush.WarningEdge" ResourceKey="Brush.AmberEdge" />
+
+    <SolidColorBrush x:Key="Brush.Terminal" Color="{StaticResource Color.Terminal}" />
+    <SolidColorBrush x:Key="Brush.TerminalBg" Color="{StaticResource Color.TerminalBg}" />
+
+    <!-- A 3px amber bar painted by the background itself: absolute 0..4px gradient, hard stop at
+         3px, then padded with the fill colour. Works on any templated part that takes a brush. -->
+    <LinearGradientBrush x:Key="Brush.SelectedRow" StartPoint="0,0" EndPoint="4,0">
+        <GradientStop Offset="0" Color="{StaticResource Color.Amber}" />
+        <GradientStop Offset="0.75" Color="{StaticResource Color.Amber}" />
+        <GradientStop Offset="0.75" Color="{StaticResource Color.Selected}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.Selected}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.SelectedRowHover" StartPoint="0,0" EndPoint="4,0">
+        <GradientStop Offset="0" Color="{StaticResource Color.Amber}" />
+        <GradientStop Offset="0.75" Color="{StaticResource Color.Amber}" />
+        <GradientStop Offset="0.75" Color="{StaticResource Color.SelectedHover}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.SelectedHover}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.NavSelected" StartPoint="0,0" EndPoint="4,0">
+        <GradientStop Offset="0" Color="{StaticResource Color.Amber}" />
+        <GradientStop Offset="0.75" Color="{StaticResource Color.Amber}" />
+        <GradientStop Offset="0.75" Color="#992E2617" />
+        <GradientStop Offset="1" Color="#992E2617" />
+    </LinearGradientBrush>
+
+    <!-- Type -->
+    <x:Double x:Key="FontSize.Display">26</x:Double>
+    <x:Double x:Key="FontSize.Readout">28</x:Double>
+    <x:Double x:Key="FontSize.Title">17</x:Double>
+    <x:Double x:Key="FontSize.Large">15</x:Double>
+    <x:Double x:Key="FontSize.Body">14</x:Double>
+    <x:Double x:Key="FontSize.Small">13</x:Double>
+    <x:Double x:Key="FontSize.Caption">12</x:Double>
+    <x:Double x:Key="FontSize.Eyebrow">11</x:Double>
+    <x:Double x:Key="Tracking.Eyebrow">2.5</x:Double>
+    <x:Double x:Key="Tracking.Header">1.5</x:Double>
+    <FontFamily x:Key="FontFamily.Mono">DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace</FontFamily>
+
+    <!-- Spacing and shape -->
+    <x:Double x:Key="Space.4">4</x:Double>
+    <x:Double x:Key="Space.8">8</x:Double>
+    <x:Double x:Key="Space.12">12</x:Double>
+    <x:Double x:Key="Space.16">16</x:Double>
+    <x:Double x:Key="Space.24">24</x:Double>
+    <x:Double x:Key="Space.32">32</x:Double>
+    <Thickness x:Key="Pad.Page">32,24</Thickness>
+    <Thickness x:Key="Pad.Card">20</Thickness>
+    <Thickness x:Key="Pad.Hero">24</Thickness>
+    <Thickness x:Key="Pad.Control">14,7</Thickness>
+    <Thickness x:Key="Pad.ControlSmall">10,4</Thickness>
+    <Thickness x:Key="Pad.Chip">8,2</Thickness>
+    <Thickness x:Key="Gap.Section">0,0,0,16</Thickness>
+    <CornerRadius x:Key="Radius.Control">4</CornerRadius>
+    <CornerRadius x:Key="Radius.Card">6</CornerRadius>
+    <CornerRadius x:Key="Radius.Chip">3</CornerRadius>
+    <x:Double x:Key="Size.PageMaxWidth">1280</x:Double>
+
+    <x:Double x:Key="IconSize.Inline">16</x:Double>
+    <x:Double x:Key="IconSize.Callout">18</x:Double>
+    <x:Double x:Key="IconSize.Large">24</x:Double>
+    <x:Double x:Key="IconSize.Hero">48</x:Double>
+
+    <!-- Fluent wiring: accent ramp stays amber -->
+    <Color x:Key="SystemAccentColor">#E8A33D</Color>
+    <Color x:Key="SystemAccentColorDark1">#D08F2D</Color>
+    <Color x:Key="SystemAccentColorDark2">#B87C21</Color>
+    <Color x:Key="SystemAccentColorDark3">#9E6917</Color>
+    <Color x:Key="SystemAccentColorLight1">#F4B95A</Color>
+    <Color x:Key="SystemAccentColorLight2">#F8C878</Color>
+    <Color x:Key="SystemAccentColorLight3">#FBD696</Color>
+
+    <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+    <!-- Square: popups are their own windows and a rounded corner shows white without a compositor -->
+    <CornerRadius x:Key="OverlayCornerRadius">0</CornerRadius>
+    <StaticResource x:Key="ButtonPadding" ResourceKey="Pad.Control" />
+    <Thickness x:Key="ListBoxItemPadding">12,8</Thickness>
+    <x:Double x:Key="ProgressBarThemeMinHeight">6</x:Double>
+
+    <!-- Buttons (secondary) -->
+    <SolidColorBrush x:Key="ButtonBackground" Color="#243029" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2C3A32" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#1F2923" />
+    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#1A211D" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#34413A" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#46554A" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#34413A" />
+    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#232B26" />
+    <StaticResource x:Key="ButtonForeground" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="Brush.Subtle" />
+
+    <!-- Buttons (accent) -->
+    <StaticResource x:Key="AccentButtonBackground" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="AccentButtonBackgroundPointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="AccentButtonBackgroundPressed" ResourceKey="Brush.AmberPressed" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#3A3326" />
+    <StaticResource x:Key="AccentButtonForeground" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="Brush.OnAmber" />
+    <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#7D6A48" />
+    <StaticResource x:Key="AccentButtonBorderBrush" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="AccentButtonBorderBrushPointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="AccentButtonBorderBrushPressed" ResourceKey="Brush.AmberPressed" />
+    <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="#3A3326" />
+
+    <!-- Toggle buttons: unchecked looks like a secondary button, checked reads as engaged amber -->
+    <StaticResource x:Key="ToggleButtonBackground" ResourceKey="ButtonBackground" />
+    <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="ButtonBackgroundPointerOver" />
+    <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="ButtonBackgroundPressed" />
+    <StaticResource x:Key="ToggleButtonBackgroundDisabled" ResourceKey="ButtonBackgroundDisabled" />
+    <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="ButtonBorderBrush" />
+    <StaticResource x:Key="ToggleButtonBorderBrushPointerOver" ResourceKey="ButtonBorderBrushPointerOver" />
+    <StaticResource x:Key="ToggleButtonBorderBrushPressed" ResourceKey="ButtonBorderBrushPressed" />
+    <StaticResource x:Key="ToggleButtonBorderBrushDisabled" ResourceKey="ButtonBorderBrushDisabled" />
+    <StaticResource x:Key="ToggleButtonForeground" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ToggleButtonForegroundPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ToggleButtonForegroundPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ToggleButtonForegroundDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="Brush.AmberTint" />
+    <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="Brush.AmberTint" />
+    <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="Brush.AmberTint" />
+    <StaticResource x:Key="ToggleButtonBackgroundCheckedDisabled" ResourceKey="ButtonBackgroundDisabled" />
+    <StaticResource x:Key="ToggleButtonBorderBrushChecked" ResourceKey="Brush.AmberEdge" />
+    <StaticResource x:Key="ToggleButtonBorderBrushCheckedPointerOver" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ToggleButtonBorderBrushCheckedPressed" ResourceKey="Brush.AmberEdge" />
+    <StaticResource x:Key="ToggleButtonBorderBrushCheckedDisabled" ResourceKey="ButtonBorderBrushDisabled" />
+    <StaticResource x:Key="ToggleButtonForegroundChecked" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ToggleButtonForegroundCheckedPointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="ToggleButtonForegroundCheckedPressed" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ToggleButtonForegroundCheckedDisabled" ResourceKey="Brush.Subtle" />
+
+    <!-- Text inputs -->
+    <StaticResource x:Key="TextControlBackground" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="Brush.Bg" />
+    <StaticResource x:Key="TextControlBorderBrush" ResourceKey="Brush.Border" />
+    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="Brush.BorderHover" />
+    <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="TextControlForeground" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="TextControlButtonForeground" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="TextControlButtonForegroundPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="TextControlButtonForegroundPressed" ResourceKey="Brush.Amber" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#66E8A33D" />
+    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+
+    <!-- ComboBox -->
+    <StaticResource x:Key="ComboBoxBackground" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="Brush.Bg" />
+    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="Brush.Border" />
+    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Brush.BorderHover" />
+    <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="ComboBoxBackgroundBorderBrushFocused" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ComboBoxBackgroundBorderBrushUnfocused" ResourceKey="Brush.Border" />
+    <StaticResource x:Key="ComboBoxForeground" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxForegroundFocused" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxForegroundFocusedPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="ComboBoxPlaceHolderForeground" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocused" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ComboBoxDropDownGlyphForegroundDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Brush.Card" />
+    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Brush.Hairline" />
+    <SolidColorBrush x:Key="ComboBoxItemBackground" Color="Transparent" />
+    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="Brush.Raised" />
+    <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="Brush.Selected" />
+    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="Brush.SelectedRow" />
+    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Brush.SelectedRowHover" />
+    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Brush.SelectedRow" />
+    <StaticResource x:Key="ComboBoxItemForeground" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxItemForegroundPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxItemForegroundPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ComboBoxItemForegroundDisabled" ResourceKey="Brush.Subtle" />
+
+    <!-- Popups -->
+    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Brush.Card" />
+    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Brush.Card" />
+    <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="ToolTipBackground" ResourceKey="Brush.Card" />
+    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="ToolTipForeground" ResourceKey="Brush.Text" />
+    <Thickness x:Key="ToolTipBorderThemePadding">10,6</Thickness>
+    <x:Double x:Key="ToolTipContentThemeFontSize">12</x:Double>
+    <x:Double x:Key="ToolTipContentMaxWidth">320</x:Double>
+
+    <!-- CheckBox -->
+    <StaticResource x:Key="CheckBoxForegroundUnchecked" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundUncheckedPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundUncheckedPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundUncheckedDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="CheckBoxForegroundChecked" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundCheckedPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundCheckedPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundCheckedDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="CheckBoxForegroundIndeterminate" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundIndeterminatePointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundIndeterminatePressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="CheckBoxForegroundIndeterminateDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeUnchecked" ResourceKey="Brush.Border" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" ResourceKey="Brush.BorderHover" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeUncheckedPressed" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeUncheckedDisabled" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeChecked" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" ResourceKey="Brush.AmberPressed" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedDisabled" ResourceKey="AccentButtonBackgroundDisabled" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeIndeterminate" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeIndeterminatePointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeIndeterminatePressed" ResourceKey="Brush.AmberPressed" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundStrokeIndeterminateDisabled" ResourceKey="AccentButtonBackgroundDisabled" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillUnchecked" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillUncheckedPointerOver" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillUncheckedPressed" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillUncheckedDisabled" ResourceKey="Brush.Bg" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPressed" ResourceKey="Brush.AmberPressed" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" ResourceKey="AccentButtonBackgroundDisabled" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillIndeterminate" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillIndeterminatePointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillIndeterminatePressed" ResourceKey="Brush.AmberPressed" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillIndeterminateDisabled" ResourceKey="AccentButtonBackgroundDisabled" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundChecked" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" ResourceKey="AccentButtonForegroundDisabled" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundIndeterminate" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundIndeterminateDisabled" ResourceKey="AccentButtonForegroundDisabled" />
+
+    <!-- RadioButton -->
+    <StaticResource x:Key="RadioButtonForeground" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="RadioButtonForegroundPointerOver" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="RadioButtonForegroundPressed" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="RadioButtonForegroundDisabled" ResourceKey="Brush.Subtle" />
+    <StaticResource x:Key="RadioButtonOuterEllipseStroke" ResourceKey="Brush.Border" />
+    <StaticResource x:Key="RadioButtonOuterEllipseStrokePointerOver" ResourceKey="Brush.BorderHover" />
+    <StaticResource x:Key="RadioButtonOuterEllipseStrokePressed" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="RadioButtonOuterEllipseStrokeDisabled" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="RadioButtonOuterEllipseFill" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="RadioButtonOuterEllipseFillPointerOver" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="RadioButtonOuterEllipseFillPressed" ResourceKey="Brush.Inset" />
+    <StaticResource x:Key="RadioButtonOuterEllipseFillDisabled" ResourceKey="Brush.Bg" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedStroke" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedStrokePressed" ResourceKey="Brush.AmberPressed" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedStrokeDisabled" ResourceKey="AccentButtonBackgroundDisabled" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedFill" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedFillPressed" ResourceKey="Brush.AmberPressed" />
+    <StaticResource x:Key="RadioButtonOuterEllipseCheckedFillDisabled" ResourceKey="AccentButtonBackgroundDisabled" />
+    <StaticResource x:Key="RadioButtonCheckGlyphFill" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="RadioButtonCheckGlyphFillPointerOver" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="RadioButtonCheckGlyphFillPressed" ResourceKey="Brush.OnAmber" />
+    <StaticResource x:Key="RadioButtonCheckGlyphFillDisabled" ResourceKey="AccentButtonForegroundDisabled" />
+
+    <!-- ScrollBar: a hairline-thin thumb that brightens under the pointer, no track fill -->
+    <StaticResource x:Key="ScrollBarPanningThumbBackground" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="ScrollBarThumbBackgroundColor" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="ScrollBarThumbFillPointerOver" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="ScrollBarThumbFillPressed" ResourceKey="Brush.Muted" />
+    <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="Transparent" />
+    <StaticResource x:Key="ScrollBarButtonArrowForeground" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="ScrollBarButtonArrowForegroundPointerOver" ResourceKey="Brush.Text" />
+
+    <!-- DataGrid: transparent header with a hairline under it, amber-barred selection, no focus box -->
+    <StaticResource x:Key="DataGridColumnHeaderForegroundBrush" ResourceKey="Brush.Muted" />
+    <SolidColorBrush x:Key="DataGridColumnHeaderBackgroundBrush" Color="Transparent" />
+    <StaticResource x:Key="DataGridColumnHeaderHoveredBackgroundBrush" ResourceKey="Brush.Raised" />
+    <StaticResource x:Key="DataGridColumnHeaderPressedBackgroundBrush" ResourceKey="Brush.Selected" />
+    <StaticResource x:Key="DataGridRowHoveredBackgroundColor" ResourceKey="Brush.Raised" />
+    <StaticResource x:Key="DataGridRowSelectedBackgroundBrush" ResourceKey="Brush.SelectedRow" />
+    <StaticResource x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" ResourceKey="Brush.SelectedRow" />
+    <StaticResource x:Key="DataGridRowSelectedHoveredBackgroundBrush" ResourceKey="Brush.SelectedRowHover" />
+    <StaticResource x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" ResourceKey="Brush.SelectedRowHover" />
+    <x:Double x:Key="DataGridRowSelectedBackgroundOpacity">1</x:Double>
+    <x:Double x:Key="DataGridRowSelectedUnfocusedBackgroundOpacity">1</x:Double>
+    <x:Double x:Key="DataGridRowSelectedHoveredBackgroundOpacity">1</x:Double>
+    <x:Double x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundOpacity">1</x:Double>
+    <SolidColorBrush x:Key="DataGridCellFocusVisualPrimaryBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="DataGridCellFocusVisualSecondaryBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="DataGridCurrencyVisualPrimaryBrush" Color="Transparent" />
+    <StaticResource x:Key="DataGridGridLinesBrush" ResourceKey="Brush.Hairline" />
+    <SolidColorBrush x:Key="DataGridDetailsPresenterBackgroundBrush" Color="Transparent" />
+    <!-- Room for the sort arrow only, so short headers like STATUS fit 100px columns -->
+    <x:Double x:Key="DataGridSortIconMinWidth">16</x:Double>
+
+    <!-- Legacy aliases, removed at integration once no view references them -->
+    <StaticResource x:Key="ZoneBgColor" ResourceKey="Color.Bg" />
+    <StaticResource x:Key="ZonePanelColor" ResourceKey="Color.Rail" />
+    <StaticResource x:Key="ZoneCardColor" ResourceKey="Color.Card" />
+    <StaticResource x:Key="ZoneHairlineColor" ResourceKey="Color.Hairline" />
+    <StaticResource x:Key="ZoneTextColor" ResourceKey="Color.Text" />
+    <StaticResource x:Key="ZoneMutedColor" ResourceKey="Color.Muted" />
+    <StaticResource x:Key="ZoneAmberColor" ResourceKey="Color.Amber" />
+    <StaticResource x:Key="ZoneAmberBrightColor" ResourceKey="Color.AmberHover" />
+    <StaticResource x:Key="ZoneTerminalColor" ResourceKey="Color.Terminal" />
+    <StaticResource x:Key="ZoneBg" ResourceKey="Brush.Bg" />
+    <StaticResource x:Key="ZonePanel" ResourceKey="Brush.Rail" />
+    <StaticResource x:Key="ZoneCard" ResourceKey="Brush.Card" />
+    <StaticResource x:Key="ZoneHairline" ResourceKey="Brush.Hairline" />
+    <StaticResource x:Key="ZoneText" ResourceKey="Brush.Text" />
+    <StaticResource x:Key="ZoneMuted" ResourceKey="Brush.Muted" />
+    <StaticResource x:Key="ZoneAmber" ResourceKey="Brush.Amber" />
+    <StaticResource x:Key="ZoneAmberBright" ResourceKey="Brush.AmberHover" />
+    <StaticResource x:Key="ZoneTerminal" ResourceKey="Brush.Terminal" />
+</ResourceDictionary>

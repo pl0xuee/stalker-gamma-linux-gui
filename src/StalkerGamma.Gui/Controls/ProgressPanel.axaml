@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:StalkerGamma.Gui.Controls">
+    <ControlTheme x:Key="{x:Type c:ProgressPanel}" TargetType="c:ProgressPanel">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Classes="eyebrow" Text="{TemplateBinding Eyebrow}"
+                                       IsVisible="{TemplateBinding Eyebrow, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="title" Text="{TemplateBinding Stage}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="danger" Margin="16,0,0,0" VerticalAlignment="Top"
+                                Content="{TemplateBinding CancelText}"
+                                Command="{TemplateBinding CancelCommand}"
+                                IsVisible="{TemplateBinding CancelCommand, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Grid>
+                    <Grid Margin="0,16,0,0" ColumnDefinitions="Auto,*" IsVisible="{TemplateBinding HasReadout}">
+                        <TextBlock Classes="readout" Margin="0,0,16,0" VerticalAlignment="Bottom"
+                                   Text="{TemplateBinding PercentText}"
+                                   IsVisible="{TemplateBinding PercentText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Grid.Column="1" Classes="mono muted" VerticalAlignment="Bottom" Margin="0,0,0,6"
+                                   TextWrapping="Wrap"
+                                   Text="{TemplateBinding StatsText}" />
+                    </Grid>
+                    <ProgressBar Margin="0,12,0,0" Minimum="0" Maximum="1"
+                                 Value="{TemplateBinding BarValue}"
+                                 IsIndeterminate="{TemplateBinding IsIndeterminate}" />
+                    <TextBlock Classes="caption muted" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"
+                               Text="{TemplateBinding CurrentItem}"
+                               IsVisible="{TemplateBinding CurrentItem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>
