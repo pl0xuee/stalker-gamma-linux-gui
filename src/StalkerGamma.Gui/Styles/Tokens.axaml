@@ -428,24 +428,4 @@
     <SolidColorBrush x:Key="DataGridDetailsPresenterBackgroundBrush" Color="Transparent" />
     <!-- Room for the sort arrow only, so short headers like STATUS fit 100px columns -->
     <x:Double x:Key="DataGridSortIconMinWidth">16</x:Double>
-
-    <!-- Legacy aliases, removed at integration once no view references them -->
-    <StaticResource x:Key="ZoneBgColor" ResourceKey="Color.Bg" />
-    <StaticResource x:Key="ZonePanelColor" ResourceKey="Color.Rail" />
-    <StaticResource x:Key="ZoneCardColor" ResourceKey="Color.Card" />
-    <StaticResource x:Key="ZoneHairlineColor" ResourceKey="Color.Hairline" />
-    <StaticResource x:Key="ZoneTextColor" ResourceKey="Color.Text" />
-    <StaticResource x:Key="ZoneMutedColor" ResourceKey="Color.Muted" />
-    <StaticResource x:Key="ZoneAmberColor" ResourceKey="Color.Amber" />
-    <StaticResource x:Key="ZoneAmberBrightColor" ResourceKey="Color.AmberHover" />
-    <StaticResource x:Key="ZoneTerminalColor" ResourceKey="Color.Terminal" />
-    <StaticResource x:Key="ZoneBg" ResourceKey="Brush.Bg" />
-    <StaticResource x:Key="ZonePanel" ResourceKey="Brush.Rail" />
-    <StaticResource x:Key="ZoneCard" ResourceKey="Brush.Card" />
-    <StaticResource x:Key="ZoneHairline" ResourceKey="Brush.Hairline" />
-    <StaticResource x:Key="ZoneText" ResourceKey="Brush.Text" />
-    <StaticResource x:Key="ZoneMuted" ResourceKey="Brush.Muted" />
-    <StaticResource x:Key="ZoneAmber" ResourceKey="Brush.Amber" />
-    <StaticResource x:Key="ZoneAmberBright" ResourceKey="Brush.AmberHover" />
-    <StaticResource x:Key="ZoneTerminal" ResourceKey="Brush.Terminal" />
 </ResourceDictionary>
