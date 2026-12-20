@@ -188,7 +188,11 @@ public partial class ProtontricksService(LogService log)
 
     /// <summary>Of <paramref name="components"/>, those the prefix doesn't have, in order.</summary>
     public IReadOnlyList<string> MissingComponents(SteamInstallation steam, long unsignedAppId, IReadOnlyList<string> components) =>
-        components.Except(ReadInstalled(PrefixDir(steam, unsignedAppId))).ToList();
+        MissingIn(PrefixDir(steam, unsignedAppId), components);
+
+    /// <summary>Of <paramref name="components"/>, those winetricks hasn't recorded in the prefix <paramref name="pfx"/>.</summary>
+    public static IReadOnlyList<string> MissingIn(string pfx, IReadOnlyList<string> components) =>
+        components.Except(ReadInstalled(pfx)).ToList();
 
     /// <summary>The command a player can paste into a terminal to do what setup does.</summary>
     public static string ManualCommand(ProtontricksInfo? pt, long unsignedAppId, IEnumerable<string> components) =>

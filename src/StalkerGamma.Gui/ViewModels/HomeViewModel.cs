@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StalkerGamma.Gui.Services;
+using StalkerGamma.Gui.Services.Install;
 using StalkerGamma.Gui.Services.Play;
 
 namespace StalkerGamma.Gui.ViewModels;
@@ -68,14 +69,24 @@ public enum SteamCardKind
 
 /// <param name="Proton">The Proton build, or null when Steam has none set for GAMMA.</param>
 /// <param name="Detail">What's missing and how to fix it; null when everything is in place.</param>
+/// <param name="MissingComponents">Windows components the prefix still lacks.</param>
 public sealed record SteamCard(
     SteamCardKind Kind,
     string Title,
     string? Proton,
     bool PrefixReady,
     string? Detail,
-    bool NeedsSetup
-);
+    bool NeedsSetup,
+    int MissingComponents = 0
+)
+{
+    public bool ComponentsReady => PrefixReady && MissingComponents == 0;
+
+    public bool ComponentsMissing => PrefixReady && MissingComponents > 0;
+
+    /// <summary>Only the components are missing: the Steam page repairs them in place.</summary>
+    public string Action => ComponentsMissing && Proton is not null ? "Repair" : "Set up";
+}
 
 /// <param name="IsCommit">Value is a commit hash (shown in mono).</param>
 public sealed record VersionCard(string Value, string Detail, bool IsCommit);
@@ -92,6 +103,12 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
     public const int CrashPreviewLines = 6;
     public static readonly TimeSpan CrashShownFor = TimeSpan.FromDays(14);
     public const string Calculating = "calculating…";
+
+    /// <summary>The same estimates the Install page and its disk check use, so the two can't drift apart.</summary>
+    internal static readonly string InstallPitch =
+        $"Install downloads Anomaly and every GAMMA mod, about {InstallText.RoundedGigabytes(DiskPreflightService.CacheBytes)}, "
+        + $"and needs about {InstallText.RoundedGigabytes(DiskPreflightService.EstimateTotal(minimal: false))} of disk space. "
+        + "It can add the game to Steam for you.";
 
     // Steam can take a while to bring up Proton, and Mod Organizer opens before the game.
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(90);
@@ -138,6 +155,8 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
         installState.Changed += () => _refresh = RefreshAsync();
         games.Changed += OnGamesChanged;
         updates.Changed += UpdateUpdatesCard;
+        // Keeps "Checked 2 h ago" true while the page stays open.
+        _clock = new DispatcherTimer(TimeSpan.FromSeconds(60), DispatcherPriority.Background, (_, _) => UpdateUpdatesCard());
         runner.PropertyChanged += OnRunnerChanged;
         runner.Completed += (_, _) =>
             Dispatcher.UIThread.Post(() =>
@@ -279,7 +298,7 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
                 HeroKind.Install,
                 "NOT INSTALLED",
                 "GAMMA isn't installed yet",
-                "Install downloads Anomaly and every GAMMA mod, about 40 GB, and can add the game to Steam for you.",
+                InstallPitch,
                 "Install GAMMA",
                 true,
                 false,
@@ -422,13 +441,25 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
                 state.GammaInstalled
             );
         }
+        var missing = steam.PrefixExists ? steam.MissingComponents?.Count ?? 0 : 0;
         var detail = (steam.ProtonName, steam.PrefixExists) switch
         {
             (null, _) => "Steam has no Proton version set for GAMMA. Run Steam setup again.",
             (_, false) => "The Proton prefix hasn't been created. Run Steam setup again.",
+            _ when missing > 0 => missing == 1
+                ? "A Windows component GAMMA needs is missing. Repair it on the Steam page."
+                : $"{missing} Windows components GAMMA needs are missing. Repair them on the Steam page.",
             _ => null,
         };
-        return new(SteamCardKind.Added, shortcut.AppName, steam.ProtonName, steam.PrefixExists, detail, detail is not null);
+        return new(
+            SteamCardKind.Added,
+            shortcut.AppName,
+            steam.ProtonName,
+            steam.PrefixExists,
+            detail,
+            detail is not null,
+            missing
+        );
     }
 
     internal static bool ShouldShowCrash(CrashReport? report, DateTimeOffset now) =>
@@ -497,9 +528,10 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
             Path.GetFullPath(profile.Cache)
         );
         var steamUser = _steamStatus.ChosenSteamUser(paths.Gamma);
+        var components = _steamStatus.ChosenComponents(paths.Gamma);
         var (steam, crash, pending) = await Task.Run(() =>
             (
-                _steamStatus.Get(paths.Gamma, steamUser),
+                _steamStatus.Get(paths.Gamma, steamUser, components),
                 _crashLogs.FindLatest(paths.Anomaly, paths.Gamma),
                 _resume.Find(paths.Gamma)?.Command
             )
@@ -793,6 +825,7 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
     private readonly CrashLogService _crashLogs;
     private readonly IDesktopLauncher _desktop;
     private readonly TimeProvider _time = TimeProvider.System;
+    private readonly DispatcherTimer _clock;
 
     private InstallState _state;
     private SteamStatus _steam = SteamStatus.NotFound;

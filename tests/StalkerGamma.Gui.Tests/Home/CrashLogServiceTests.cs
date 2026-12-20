@@ -125,9 +125,20 @@ public sealed class CrashLogServiceTests : IDisposable
         var at = new DateTimeOffset(new DateTime(2026, 12, 19, 21, 4, 0, DateTimeKind.Local));
         var report = new CrashReport("/l/xray_steamuser.log", at, true, "FATAL ERROR\n[error]Line : 266");
         Assert.Equal(
-            "GAMMA abc1234 · Proton GE-Proton9-20 · 2026-12-19 21:04\n```\nFATAL ERROR\n[error]Line : 266\n```",
+            "GAMMA abc1234 · GE-Proton9-20 · 2026-12-19 21:04\n```\nFATAL ERROR\n[error]Line : 266\n```",
             CrashLogService.FormatForDiscord(report, "abc1234", "GE-Proton9-20")
         );
+    }
+
+    [Theory]
+    [InlineData("Proton 9.0", "Proton 9.0")]
+    [InlineData("Proton Experimental", "Proton Experimental")]
+    [InlineData("proton-cachyos", "proton-cachyos")]
+    [InlineData("Luxtorpeda", "Proton Luxtorpeda")]
+    public void FormatForDiscord_SaysProtonOnce(string protonName, string expected)
+    {
+        var report = new CrashReport("/l/x.log", DateTimeOffset.UnixEpoch, true, "FATAL ERROR");
+        Assert.StartsWith($"GAMMA abc1234 · {expected} · ", CrashLogService.FormatForDiscord(report, "abc1234", protonName));
     }
 
     [Fact]

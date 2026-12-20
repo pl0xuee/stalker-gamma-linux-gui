@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -12,12 +13,14 @@ namespace StalkerGamma.Gui.Services.Play;
 /// <param name="ProtonName">The Proton build Steam runs the shortcut with, by its display name; null when none is set.</param>
 /// <param name="PrefixPath">The shortcut's Proton prefix (the pfx folder), or null when it hasn't been created.</param>
 /// <param name="Problem">Why Steam's files couldn't be read, worded for the player.</param>
+/// <param name="MissingComponents">Windows components the prefix still lacks; null when they weren't looked up.</param>
 public sealed record SteamStatus(
     SteamInstallation? Steam,
     ShortcutEntry? Shortcut,
     string? ProtonName,
     string? PrefixPath,
-    string? Problem = null
+    string? Problem = null,
+    IReadOnlyList<string>? MissingComponents = null
 )
 {
     public static readonly SteamStatus NotFound = new(null, null, null, null);
@@ -47,8 +50,20 @@ public sealed partial class SteamStatusService(
     public string? ChosenSteamUser(string gamma) =>
         guiSettings.Current.Steam.TryGetValue(Path.GetFullPath(gamma), out var choice) ? choice.SteamUserId : null;
 
-    /// <summary>Reads Steam's files for the install in <paramref name="gamma"/>; call off the UI thread.</summary>
-    public SteamStatus Get(string gamma, string? steamUserId)
+    /// <summary>
+    /// The Windows components the Steam page installs for the install in <paramref name="gamma"/>,
+    /// with or without the extra ones as the player chose. Call on the UI thread.
+    /// </summary>
+    public IReadOnlyList<string> ChosenComponents(string gamma) =>
+        ProtontricksService.Components(
+            !guiSettings.Current.Steam.TryGetValue(Path.GetFullPath(gamma), out var choice) || choice.ExtraComponents
+        );
+
+    /// <summary>
+    /// Reads Steam's files for the install in <paramref name="gamma"/>, and which of
+    /// <paramref name="components"/> its prefix lacks; call off the UI thread.
+    /// </summary>
+    public SteamStatus Get(string gamma, string? steamUserId, IReadOnlyList<string>? components = null)
     {
         gamma = Path.GetFullPath(gamma);
         var steam = Locate(steamUserId);
@@ -82,7 +97,13 @@ public sealed partial class SteamStatusService(
         var prefix = prefixes.PrefixExists(steam, shortcut.UnsignedAppId)
             ? Path.Join(steam.CompatDataDir, shortcut.UnsignedAppId.ToString(), "pfx")
             : null;
-        return new SteamStatus(steam, shortcut, tool is null ? null : DisplayName(tool, steam), prefix);
+        return new SteamStatus(
+            steam,
+            shortcut,
+            tool is null ? null : DisplayName(tool, steam),
+            prefix,
+            MissingComponents: prefix is not null && components is not null ? ProtontricksService.MissingIn(prefix, components) : null
+        );
     }
 
     /// <summary>

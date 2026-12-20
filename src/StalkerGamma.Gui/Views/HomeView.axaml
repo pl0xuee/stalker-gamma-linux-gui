@@ -161,8 +161,8 @@
                         </Border>
                         <Expander Classes="flat" Header="Full crash report" IsVisible="{Binding CrashHasMore}">
                             <Border Classes="inset" MaxHeight="320">
-                                <ScrollViewer HorizontalScrollBarVisibility="Auto">
-                                    <SelectableTextBlock Classes="mono" Text="{Binding Crash.Excerpt}"/>
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                    <SelectableTextBlock Classes="mono" Text="{Binding Crash.Excerpt}" TextWrapping="Wrap"/>
                                 </ScrollViewer>
                             </Border>
                         </Expander>
@@ -247,20 +247,23 @@
                                     </Border>
                                     <Border Classes="chip danger" Margin="0,0,8,4"
                                             IsVisible="{Binding Steam.Proton, Converter={x:Static ObjectConverters.IsNull}}">
-                                        <TextBlock Text="no Proton set"/>
+                                        <TextBlock Text="No Proton set"/>
                                     </Border>
-                                    <Border Classes="chip success" Margin="0,0,8,4" IsVisible="{Binding Steam.PrefixReady}">
-                                        <TextBlock Text="prefix ok"/>
+                                    <Border Classes="chip success" Margin="0,0,8,4" IsVisible="{Binding Steam.ComponentsReady}">
+                                        <TextBlock Text="Prefix ready"/>
+                                    </Border>
+                                    <Border Classes="chip amber" Margin="0,0,8,4" IsVisible="{Binding Steam.ComponentsMissing}">
+                                        <TextBlock Text="Components missing"/>
                                     </Border>
                                     <Border Classes="chip danger" Margin="0,0,8,4" IsVisible="{Binding !Steam.PrefixReady}">
-                                        <TextBlock Text="prefix missing"/>
+                                        <TextBlock Text="Prefix missing"/>
                                     </Border>
                                 </WrapPanel>
                                 <TextBlock Classes="caption muted" Text="{Binding Steam.Detail}" TextWrapping="Wrap"
                                            IsVisible="{Binding Steam.Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                             <Button Classes="small" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0"
-                                    Content="Set up" Command="{Binding OpenSteamCommand}"
+                                    Content="{Binding Steam.Action}" Command="{Binding OpenSteamCommand}"
                                     IsVisible="{Binding Steam.NeedsSetup}"/>
                         </DockPanel>
                     </Border>

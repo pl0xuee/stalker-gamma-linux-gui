@@ -611,8 +611,8 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
                 ShowSuccess(
                     "Removed from Steam",
                     deletePrefix
-                        ? $"'{shortcut.AppName}' and its Proton prefix are gone. Your GAMMA install is untouched."
-                        : $"'{shortcut.AppName}' is no longer in your Steam library. Your GAMMA install is untouched.",
+                        ? $"\"{shortcut.AppName}\" and its Proton prefix are gone. Your GAMMA install is untouched."
+                        : $"\"{shortcut.AppName}\" is no longer in your Steam library. Your GAMMA install is untouched.",
                     []
                 )
         );
@@ -708,7 +708,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     private const string AppliedNextTime = "Applied the next time setup runs.";
 
     private static string PlayHint(string appName) =>
-        $"Find '{appName}' in your Steam library and press Play.";
+        $"Find \"{appName}\" in your Steam library and press Play.";
 
     private async Task RefreshAsync(bool refreshProtontricks)
     {
@@ -1006,7 +1006,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         ShowSetupDetails = InSteam && !IsManual;
         AppIdText = shortcut is null ? null : $"App ID {shortcut.UnsignedAppId}";
         var place = IsManual ? (IsFlatpak ? "Flatpak Steam" : "Snap Steam") : "Steam";
-        SetupTitle = shortcut is null ? "Not in Steam" : $"In {place} as '{shortcut.AppName}'";
+        SetupTitle = shortcut is null ? "Not in Steam" : $"In {place} as \"{shortcut.AppName}\"";
         SetupSubtitle =
             IsManual ? "This Steam can't be set up automatically. Follow the steps below, then press Check again."
             : shortcut is null ? "Add GAMMA to your Steam library to play it with Proton."

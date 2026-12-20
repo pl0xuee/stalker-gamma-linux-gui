@@ -290,6 +290,34 @@ public class HomeViewModelTests
     }
 
     [Fact]
+    public void Steam_ComponentsMissing_PointsToRepair()
+    {
+        var card = HomeViewModel.DescribeSteam(Installed, InSteam with { MissingComponents = ["vcrun2022", "d3dx9"] });
+        Assert.True(card.PrefixReady);
+        Assert.True(card.ComponentsMissing);
+        Assert.False(card.ComponentsReady);
+        Assert.True(card.NeedsSetup);
+        Assert.Equal("Repair", card.Action);
+        Assert.Equal("2 Windows components GAMMA needs are missing. Repair them on the Steam page.", card.Detail);
+    }
+
+    [Fact]
+    public void Steam_AllComponentsInstalled_IsReady()
+    {
+        var card = HomeViewModel.DescribeSteam(Installed, InSteam with { MissingComponents = [] });
+        Assert.True(card.ComponentsReady);
+        Assert.False(card.NeedsSetup);
+        Assert.Null(card.Detail);
+    }
+
+    [Fact]
+    public void InstallPitch_UsesTheInstallPagesEstimates()
+    {
+        Assert.Contains("about 45 GB", HomeViewModel.InstallPitch);
+        Assert.Contains("about 140 GB of disk space", HomeViewModel.InstallPitch);
+    }
+
+    [Fact]
     public void Steam_AddedWithoutPrefix_NeedsSetup()
     {
         var card = HomeViewModel.DescribeSteam(Installed, InSteam with { PrefixPath = null });

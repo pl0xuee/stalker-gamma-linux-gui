@@ -114,7 +114,13 @@ public sealed class CrashLogService(LogService log)
         var header = string.Join(
             " · ",
             $"GAMMA {gammaCommit ?? "version unknown"}",
-            $"Proton {protonName ?? "not set"}",
+            protonName switch
+            {
+                null => "Proton not set",
+                // Most build names already say so: "Proton 9.0", "GE-Proton9-20".
+                _ when protonName.Contains("Proton", StringComparison.OrdinalIgnoreCase) => protonName,
+                _ => $"Proton {protonName}",
+            },
             report.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
         );
         // A stray fence in the log would end the code block early.
