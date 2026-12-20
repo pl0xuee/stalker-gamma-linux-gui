@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             x:Class="StalkerGamma.Gui.Views.Tools.GameFixesView"
+             x:DataType="vm:GameFixesViewModel">
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="eyebrow" Text="GAME FIXES"/>
+                <TextBlock Classes="title" Text="Fix stutter and crashes"/>
+            </StackPanel>
+
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="Purge shader cache"/>
+                        <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                   Text="Fixes stutter or visual glitches after a driver or GAMMA update."/>
+                    </StackPanel>
+                    <Button Grid.Column="1" VerticalAlignment="Center"
+                            Command="{Binding PurgeShaderCacheCommand}"
+                            ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Refresh}"/>
+                            <TextBlock Text="Purge cache"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <c:Callout Severity="{Binding ShaderResult.Severity, FallbackValue=Info}"
+                           Title="{Binding ShaderResult.Title}"
+                           Message="{Binding ShaderResult.Message}"
+                           IsVisible="{Binding ShaderResult, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <c:Callout.Actions>
+                        <Button Classes="ghost" Content="Show details"
+                                Command="{Binding Context.ShowDetailsCommand}"
+                                IsVisible="{Binding ShaderResult.HasDetails, FallbackValue=False}"/>
+                    </c:Callout.Actions>
+                </c:Callout>
+            </StackPanel>
+
+            <Border Classes="divider"/>
+
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="Delete ReShade files"/>
+                        <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                   Text="Removes ReShade if it was installed and causes crashes."/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="danger" VerticalAlignment="Center"
+                            Command="{Binding DeleteReshadeCommand}"
+                            ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Trash}"/>
+                            <TextBlock Text="Delete ReShade"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <c:Callout Severity="{Binding ReshadeResult.Severity, FallbackValue=Info}"
+                           Title="{Binding ReshadeResult.Title}"
+                           Message="{Binding ReshadeResult.Message}"
+                           IsVisible="{Binding ReshadeResult, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <c:Callout.Actions>
+                        <Button Classes="ghost" Content="Show details"
+                                Command="{Binding Context.ShowDetailsCommand}"
+                                IsVisible="{Binding ReshadeResult.HasDetails, FallbackValue=False}"/>
+                    </c:Callout.Actions>
+                </c:Callout>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

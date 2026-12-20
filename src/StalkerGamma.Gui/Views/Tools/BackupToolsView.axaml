@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:t="using:StalkerGamma.Gui.Views.Tools"
+             x:Class="StalkerGamma.Gui.Views.Tools.BackupToolsView"
+             x:DataType="vm:BackupToolsViewModel">
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="4" Margin="0,0,16,0">
+                    <TextBlock Classes="eyebrow" Text="BACKUPS"/>
+                    <TextBlock Classes="title" Text="Saves and settings"/>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="Zips your saves, game settings, MCM settings and mod list, so you can go back to them later."/>
+                </StackPanel>
+                <WrapPanel Grid.Column="1" VerticalAlignment="Top" ItemSpacing="8" LineSpacing="8">
+                    <Button Classes="ghost" Command="{Binding OpenFolderCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.FolderOpen}"/>
+                            <TextBlock Text="Open folder"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding BackUpNowCommand}"
+                            ToolTip.Tip="{Binding ReadingBlock}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Archive}"/>
+                            <TextBlock Text="Back up now"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </Grid>
+
+            <c:Callout Severity="{Binding Result.Severity, FallbackValue=Info}"
+                       Title="{Binding Result.Title}"
+                       Message="{Binding Result.Message}"
+                       IsVisible="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <c:Callout.Actions>
+                    <Button Classes="ghost" Content="Show details"
+                            Command="{Binding Context.ShowDetailsCommand}"
+                            IsVisible="{Binding Result.HasDetails, FallbackValue=False}"/>
+                </c:Callout.Actions>
+            </c:Callout>
+
+            <TextBlock Classes="small muted" Text="Reading backups…" IsVisible="{Binding IsLoading}"/>
+
+            <!-- No backups yet -->
+            <Border Background="{StaticResource Brush.Inset}" BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
+                    CornerRadius="{StaticResource Radius.Control}" Padding="16" IsVisible="{Binding IsEmpty}">
+                <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Classes="large subtle" Data="{StaticResource Icon.Archive}" VerticalAlignment="Top" Margin="0,0,16,0"/>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="No backups yet"/>
+                        <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                   Text="Back up now to keep a copy of your saves before you try something risky."/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding HasBackups}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BackupRow">
+                        <Border Classes="row" Padding="0,6,0,6" ToolTip.Tip="{Binding FileName}">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                                <StackPanel Spacing="6" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Classes="mono" VerticalAlignment="Center" Text="{Binding Date}"/>
+                                    <Border Classes="pill"
+                                            Classes.info="{Binding IsBeforeUpdate}"
+                                            Classes.amber="{Binding IsBeforeRestore}">
+                                        <TextBlock Text="{Binding Reason}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Classes="small muted" VerticalAlignment="Center"
+                                           Margin="16,0,0,0" MinWidth="64" TextAlignment="Right" Text="{Binding Saves}"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="16,0,0,0">
+                                    <Border Classes="chip" MinWidth="72">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding Size}"/>
+                                    </Border>
+                                    <Border Classes="chip" IsVisible="{Binding Commit, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                            ToolTip.Tip="GAMMA version this backup was made with">
+                                        <TextBlock Classes="muted" Text="{Binding Commit}"/>
+                                    </Border>
+                                </StackPanel>
+                                <Button Grid.Column="3" Classes="small" Margin="16,0,0,0" VerticalAlignment="Center"
+                                        Content="Restore…"
+                                        Command="{Binding $parent[t:BackupToolsView].((vm:BackupToolsViewModel)DataContext).RestoreCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="{Binding $parent[t:BackupToolsView].((vm:BackupToolsViewModel)DataContext).ChangingBlock}"
+                                        ToolTip.ShowOnDisabled="True"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Classes="divider"/>
+
+            <Grid ColumnDefinitions="Auto,*">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Classes="small" VerticalAlignment="Center" Text="Keep the last"/>
+                    <NumericUpDown Value="{Binding Keep}" Minimum="1" Maximum="100" Increment="1"
+                                   FormatString="0" Width="120" ClipValueToMinMax="True"/>
+                    <TextBlock Classes="small" VerticalAlignment="Center" Text="backups"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2" Margin="24,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                               Text="Older backups are deleted when a new one is made."/>
+                    <TextBlock Classes="caption muted" TextWrapping="Wrap" IsVisible="{Binding Folder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Run Text="Saved in"/>
+                        <Run FontFamily="{StaticResource FontFamily.Mono}" Text="{Binding Folder}"/>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

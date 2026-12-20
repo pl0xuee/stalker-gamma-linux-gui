@@ -2,14 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
              xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:t="using:StalkerGamma.Gui.Views.Tools"
              x:Class="StalkerGamma.Gui.Views.ToolsView"
              x:DataType="vm:ToolsViewModel">
-    <Grid RowDefinitions="Auto,*">
-        <c:PageHeader Eyebrow="MAINTENANCE" Title="Tools"
-                      Description="Check your install, keep backups of your saves and free up disk space."/>
-
-        <Panel Grid.Row="1">
-            <c:EmptyState Icon="{StaticResource Icon.Wrench}" IsVisible="{Binding !HasInstall}"
+    <Panel>
+        <Grid RowDefinitions="Auto,*" IsVisible="{Binding !HasInstall}">
+            <c:PageHeader Eyebrow="MAINTENANCE" Title="Tools"
+                          Description="Check your install, keep backups of your saves and free up disk space."/>
+            <c:EmptyState Grid.Row="1" Icon="{StaticResource Icon.Wrench}"
                           Title="Nothing to look after yet"
                           Message="Checks, backups and clean-up need an installed GAMMA.">
                 <c:EmptyState.Action>
@@ -21,10 +21,57 @@
                     </Button>
                 </c:EmptyState.Action>
             </c:EmptyState>
+        </Grid>
 
-            <c:EmptyState Icon="{StaticResource Icon.Shield}" IsVisible="{Binding HasInstall}"
-                          Title="Nothing has run yet"
-                          Message="Results of checks, backups and clean-ups for this install show up here."/>
-        </Panel>
-    </Grid>
+        <ScrollViewer x:Name="Scroller" IsVisible="{Binding HasInstall}"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel MaxWidth="1280" Margin="0,0,12,24" Spacing="16">
+                <c:PageHeader Eyebrow="MAINTENANCE" Title="Tools" Margin="0"
+                              Description="Check your install, keep backups of your saves and free up disk space."/>
+
+                <!-- Progress of whatever tool runs, so every card shares one place to watch it -->
+                <StackPanel x:Name="Progress" Spacing="16" IsVisible="{Binding Context.IsRunning}">
+                    <c:HeroCard IsVisible="{Binding !Context.ShowsEngineProgress}">
+                        <c:ProgressPanel Eyebrow="{Binding Context.Progress.Eyebrow}"
+                                         Stage="{Binding Context.Progress.Stage}"
+                                         Fraction="{Binding Context.Progress.Fraction}"
+                                         Completed="{Binding Context.Progress.Completed}"
+                                         Total="{Binding Context.Progress.Total}"
+                                         ItemsLabel="{Binding Context.Progress.ItemsLabel}"
+                                         BytesDone="{Binding Context.Progress.BytesDone}"
+                                         BytesTotal="{Binding Context.Progress.BytesTotal}"
+                                         BytesPerSecond="{Binding Context.Progress.BytesPerSecond}"
+                                         Remaining="{Binding Context.Progress.Remaining}"
+                                         CurrentItem="{Binding Context.Progress.CurrentItem}"
+                                         CancelCommand="{Binding Context.CancelCommand}"
+                                         CancelText="Cancel"/>
+                    </c:HeroCard>
+                    <c:HeroCard IsVisible="{Binding Context.ShowsEngineProgress}">
+                        <c:ProgressPanel Eyebrow="{Binding Context.EngineEyebrow}"
+                                         Stage="{Binding Context.Tracker.Stage}"
+                                         Fraction="{Binding Context.Tracker.OverallFraction}"
+                                         Completed="{Binding Context.Tracker.Completed}"
+                                         Total="{Binding Context.Tracker.Total}"
+                                         ItemsLabel="mods"
+                                         BytesDone="{Binding Context.Tracker.BytesDone}"
+                                         BytesTotal="{Binding Context.Tracker.BytesTotal}"
+                                         BytesPerSecond="{Binding Context.Tracker.BytesPerSecond}"
+                                         Remaining="{Binding Context.Tracker.Eta}"
+                                         CurrentItem="{Binding Context.Tracker.CurrentItem}"
+                                         CancelCommand="{Binding Context.CancelCommand}"
+                                         CancelText="Cancel"/>
+                    </c:HeroCard>
+                    <c:ModProgressGrid Title="Mods" Height="320" Filter="Active"
+                                       ItemsSource="{Binding Context.Tracker.Rows}"
+                                       IsVisible="{Binding Context.ShowsEngineProgress}"/>
+                </StackPanel>
+
+                <t:VerifyToolsView x:Name="VerifyCard" DataContext="{Binding Verify}"/>
+                <t:BackupToolsView x:Name="BackupsCard" DataContext="{Binding Backups}"/>
+                <t:DiskToolsView x:Name="DiskCard" DataContext="{Binding Disk}"/>
+                <t:OfflineArchiveView x:Name="ArchiveCard" DataContext="{Binding Archive}"/>
+                <t:GameFixesView x:Name="FixesCard" DataContext="{Binding Fixes}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
 </UserControl>

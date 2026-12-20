@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             x:Class="StalkerGamma.Gui.Views.Tools.DiskToolsView"
+             x:DataType="vm:DiskToolsViewModel">
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="eyebrow" Text="DISK SPACE"/>
+                <TextBlock Classes="title" Text="What GAMMA takes up"/>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Usage}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="8" LineSpacing="8"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:UsageChip">
+                        <Border Background="{StaticResource Brush.Inset}" BorderBrush="{StaticResource Brush.Hairline}"
+                                BorderThickness="1" CornerRadius="{StaticResource Radius.Control}"
+                                Padding="14,10" MinWidth="148">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="caption muted" Text="{Binding Label}"/>
+                                <TextBlock Classes="mono" FontSize="{StaticResource FontSize.Large}"
+                                           Classes.success="{Binding IsFree}" Text="{Binding Value}"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Classes="divider"/>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock Classes="strong" Text="Outdated archives"/>
+                    <TextBlock Classes="small muted" TextWrapping="Wrap"
+                               Text="Archives from older GAMMA versions that this version no longer uses. Archives GAMMA keeps on purpose are never listed."/>
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center"
+                        Command="{Binding FindOutdatedCommand}"
+                        ToolTip.Tip="{Binding FindBlock}" ToolTip.ShowOnDisabled="True">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Search}"/>
+                        <TextBlock Text="Find outdated archives"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <c:Callout Severity="Warning" IsVisible="{Binding HasResume}"
+                       Title="Clean-up is paused"
+                       Message="{x:Static vm:DiskToolsViewModel.ResumePending}"/>
+
+            <c:Callout Severity="{Binding Result.Severity, FallbackValue=Info}"
+                       Title="{Binding Result.Title}"
+                       Message="{Binding Result.Message}"
+                       IsVisible="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <c:Callout.Actions>
+                    <Button Classes="ghost" Content="Show details"
+                            Command="{Binding Context.ShowDetailsCommand}"
+                            IsVisible="{Binding Result.HasDetails, FallbackValue=False}"/>
+                </c:Callout.Actions>
+            </c:Callout>
+
+            <StackPanel Spacing="12" IsVisible="{Binding HasOutdated}">
+                <Border BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1"
+                        CornerRadius="{StaticResource Radius.Control}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Padding="12,0" Height="30"
+                                BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="*,110,90">
+                                <Grid.Styles>
+                                    <Style Selector="TextBlock">
+                                        <Setter Property="FontSize" Value="{StaticResource FontSize.Eyebrow}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="LetterSpacing" Value="{StaticResource Tracking.Header}"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </Grid.Styles>
+                                <TextBlock Text="ARCHIVE"/>
+                                <TextBlock Grid.Column="1" Text="DOWNLOADED"/>
+                                <TextBlock Grid.Column="2" Text="SIZE" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </Border>
+                        <ScrollViewer MaxHeight="264" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Outdated}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:OutdatedRow">
+                                        <Border Classes="row" Padding="12,0">
+                                            <Grid ColumnDefinitions="*,110,90">
+                                                <TextBlock Classes="mono" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/>
+                                                <TextBlock Grid.Column="1" Classes="mono muted" VerticalAlignment="Center"
+                                                           Text="{Binding Date}"/>
+                                                <TextBlock Grid.Column="2" Classes="mono" VerticalAlignment="Center"
+                                                           HorizontalAlignment="Right" Text="{Binding Size}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="title amber" VerticalAlignment="Center" Text="{Binding ReclaimText}"/>
+                    <Button Grid.Column="1" Classes="danger" Margin="16,0,0,0"
+                            Command="{Binding DeleteOutdatedCommand}"
+                            ToolTip.Tip="{Binding DeleteBlock}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Trash}"/>
+                            <TextBlock Text="{Binding DeleteText}"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
