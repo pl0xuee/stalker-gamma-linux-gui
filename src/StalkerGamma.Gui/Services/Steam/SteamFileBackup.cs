@@ -15,14 +15,15 @@ public static class SteamFileBackup
     {
         var dir = Path.Join(Path.GetDirectoryName(path), "backups");
         Directory.CreateDirectory(dir);
-        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        string backup;
+        var existing = new DirectoryInfo(dir).GetFiles($"{prefix}_*.bak");
         // Two writes in the same millisecond (setup then a quick remove) must not overwrite
-        // the older backup; bumping the stamp keeps the names in time order.
-        while (File.Exists(backup = Path.Join(dir, $"{prefix}_{stamp}.bak")))
-        {
-            stamp++;
-        }
+        // or sort before the newest backup, so the stamp always moves past it.
+        var newest = existing
+            .Select(f => long.TryParse(Path.GetFileNameWithoutExtension(f.Name)[(prefix.Length + 1)..], out var n) ? n : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        var stamp = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), newest + 1);
+        var backup = Path.Join(dir, $"{prefix}_{stamp}.bak");
         File.Copy(path, backup);
 
         // Fixed-width millisecond stamps sort by name; older second-precision names sort first.
