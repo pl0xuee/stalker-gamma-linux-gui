@@ -18,7 +18,7 @@
 
     <!-- The page fills the window; when the window (or the log pane) leaves too little height
          for the list, the whole page scrolls instead of squeezing the list away. -->
-    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="Scroller" Padding="0,0,16,0" HorizontalScrollBarVisibility="Disabled">
         <Grid RowDefinitions="Auto,Auto,Auto,*" MinHeight="520"
               Height="{Binding #Scroller.Bounds.Height}">
             <c:PageHeader Eyebrow="SYNC" Title="Updates"

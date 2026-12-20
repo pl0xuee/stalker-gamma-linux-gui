@@ -5,7 +5,7 @@
              xmlns:mods="using:StalkerGamma.Gui.Services.Mods"
              x:Class="StalkerGamma.Gui.Views.Mo2ProfilesView"
              x:DataType="vm:Mo2ProfilesViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="0,0,16,0">
         <c:PageHeader Eyebrow="MOD ORGANIZER" Title="MO2 profiles"
                       Description="Each profile has its own mod list, load order and settings. Mod Organizer opens the one marked In use.">
             <c:PageHeader.Meta>

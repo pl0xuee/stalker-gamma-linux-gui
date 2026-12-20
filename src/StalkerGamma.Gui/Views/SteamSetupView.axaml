@@ -59,7 +59,7 @@
         <Panel Grid.Row="1">
             <c:EmptyState Icon="{StaticResource Icon.Steam}" IsVisible="{Binding !HasProfile}"
                           Title="Install GAMMA first"
-                          Message="Steam setup adds your GAMMA install to Steam. Install it, then come back here.">
+                          Message="Steam setup needs a GAMMA install to add to your library.">
                 <c:EmptyState.Action>
                     <Button Classes="accent" Command="{Binding OpenInstallCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">

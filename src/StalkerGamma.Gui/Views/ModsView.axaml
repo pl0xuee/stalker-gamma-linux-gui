@@ -19,7 +19,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="0,0,16,0">
         <c:PageHeader Eyebrow="LOADOUT" Title="Mods"
                       Description="Turn mods on or off for one Mod Organizer profile. Changes save as you click.">
             <c:PageHeader.Meta>
