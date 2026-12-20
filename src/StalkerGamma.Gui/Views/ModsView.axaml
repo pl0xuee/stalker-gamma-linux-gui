@@ -3,26 +3,51 @@
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
              x:Class="StalkerGamma.Gui.Views.ModsView"
              x:DataType="vm:ModsViewModel">
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <!-- The action buttons drop under the filter box when the page is narrow. -->
+    <UserControl.Styles>
+        <Style Selector="WrapPanel#ToolbarActions">
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <ContainerQuery Name="ModsPage" Query="max-width:719">
+            <Style Selector="WrapPanel#ToolbarActions">
+                <Setter Property="Grid.Column" Value="0"/>
+                <Setter Property="Grid.Row" Value="1"/>
+                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                <Setter Property="Margin" Value="0,8,0,0"/>
+            </Style>
+        </ContainerQuery>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Container.Name="ModsPage" Container.Sizing="Width">
         <StackPanel Grid.Row="0" Spacing="2">
             <TextBlock Classes="eyebrow" Text="LOADOUT"/>
-            <TextBlock Classes="h1" Text="Mods"/>
-            <TextBlock Classes="muted" Text="{Binding ProfileName, StringFormat='MO2 profile: {0}'}" Margin="0,6,0,0"/>
-            <TextBlock Classes="muted" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+            <TextBlock Classes="display" Text="Mods"/>
+            <TextBlock Classes="small muted" Text="{Binding ProfileName, StringFormat='MO2 profile: {0}'}" Margin="0,4,0,0"/>
+            <TextBlock Classes="small muted" Text="{Binding StatusText}" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,12,0,8">
-            <TextBox Grid.Column="0" Text="{Binding Filter}" PlaceholderText="Filter mods by name…"/>
-            <WrapPanel Grid.Column="1" Margin="8,0,0,0">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,12,0,8">
+            <TextBox Grid.Column="0" Text="{Binding Filter}" PlaceholderText="Filter mods by name…">
+                <TextBox.InnerLeftContent>
+                    <PathIcon Classes="muted" Data="{StaticResource Icon.Search}" Margin="10,0,0,0"/>
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <WrapPanel Name="ToolbarActions">
                 <Button Content="Enable shown" Command="{Binding SetShownCommand}" CommandParameter="on" Margin="0,0,8,0"/>
                 <Button Content="Disable shown" Command="{Binding SetShownCommand}" CommandParameter="off" Margin="0,0,8,0"/>
-                <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0"/>
-                <Button Content="Delete selected" Command="{Binding DeleteSelectedCommand}"/>
+                <Button Command="{Binding RefreshCommand}" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource Icon.Refresh}"/>
+                        <TextBlock Text="Refresh"/>
+                    </StackPanel>
+                </Button>
+                <Button Content="Delete selected" Classes="danger" Command="{Binding DeleteSelectedCommand}"/>
             </WrapPanel>
         </Grid>
 
         <!-- Ultrawide: GAMMA ships the widescreen fixes installed but switched off -->
-        <Border Grid.Row="2" Classes="card" Padding="14,10" Margin="0,0,0,10">
+        <Border Grid.Row="2" Classes="card" Padding="16,12" Margin="0,0,0,12">
             <StackPanel Spacing="6">
                 <WrapPanel>
                     <TextBlock Classes="eyebrow" Text="ULTRAWIDE" VerticalAlignment="Center" Margin="0,0,14,0"/>
@@ -33,7 +58,7 @@
                     <Button Content="Fix stretched UI" Classes="accent"
                             Command="{Binding FixUltrawideCommand}"/>
                 </WrapPanel>
-                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                <TextBlock Classes="caption muted" TextWrapping="Wrap"
                            Text="Switches on the widescreen fixes GAMMA already installs but ships disabled: Dynamic Aspect Ratio Tweaks (HUD, 3D PDA, minimap, map markers) plus the matching 2D scope reticle patch. Tune it in-game under MCM → DART; undo it by unticking those rows below."/>
                 <TextBlock Text="{Binding UltrawideStatusText}" Classes="mono muted" TextWrapping="Wrap"
                            IsVisible="{Binding UltrawideStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

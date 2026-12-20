@@ -2,21 +2,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
              xmlns:m="using:StalkerGamma.Gui.Models"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
              x:Class="StalkerGamma.Gui.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
+    <!-- The profile list gives up width to the form when the page is narrow. -->
     <UserControl.Styles>
-        <!-- Path row: text box stretches, Browse/Open sit on the right -->
-        <Style Selector="Button.path-action">
-            <Setter Property="Padding" Value="12,6"/>
-            <Setter Property="Margin" Value="6,0,0,0"/>
+        <Style Selector="ListBox#ProfileList">
+            <Setter Property="Width" Value="228"/>
         </Style>
+        <ContainerQuery Name="SettingsPage" Query="max-width:719">
+            <Style Selector="ListBox#ProfileList">
+                <Setter Property="Width" Value="168"/>
+            </Style>
+        </ContainerQuery>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="240,*">
+    <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="Auto,*"
+          Container.Name="SettingsPage" Container.Sizing="Width">
         <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="2">
             <TextBlock Classes="eyebrow" Text="CONFIGURATION"/>
-            <TextBlock Classes="h1" Text="Settings"/>
-            <TextBlock Classes="mono muted" Text="{Binding StatusText}" Margin="0,6,0,0"
+            <TextBlock Classes="display" Text="Settings"/>
+            <TextBlock Classes="mono muted" Text="{Binding StatusText}" Margin="0,4,0,0"
                        TextTrimming="CharacterEllipsis"/>
         </StackPanel>
 
@@ -27,17 +33,18 @@
                         IsEnabled="{Binding HasSelection}" Margin="0,0,8,6"/>
                 <Button Content="Save changes" Classes="accent" Command="{Binding SaveCommand}"
                         IsEnabled="{Binding HasSelection}" Margin="0,0,8,6"/>
-                <Button Content="Delete" Command="{Binding DeleteSelectedCommand}"
+                <Button Content="Delete" Classes="danger" Command="{Binding DeleteSelectedCommand}"
                         IsEnabled="{Binding HasSelection}" Margin="0,0,8,6"/>
                 <Button Content="Open config folder" Command="{Binding OpenSettingsFolderCommand}"
                         Margin="0,0,8,6"/>
                 <Button Content="Open log" Command="{Binding OpenLogFileCommand}" Margin="0,0,8,6"/>
-                <TextBlock Text="● Unsaved changes" Foreground="{StaticResource ZoneAmber}"
-                           VerticalAlignment="Center" Margin="4,0,0,6"
-                           IsVisible="{Binding HasUnsavedChanges}"/>
+                <Border Classes="pill amber" VerticalAlignment="Center" Margin="4,0,0,6"
+                        IsVisible="{Binding HasUnsavedChanges}">
+                    <TextBlock Text="Unsaved changes"/>
+                </Border>
             </WrapPanel>
-            <TextBlock Text="{Binding PathWarning}" Foreground="{StaticResource ZoneAmber}"
-                       TextWrapping="Wrap" IsVisible="{Binding PathWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <c:Callout Severity="Warning" Message="{Binding PathWarning}"
+                       IsVisible="{Binding PathWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <WrapPanel>
                 <TextBlock Classes="muted" Text="{Binding AppVersionText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <Button Content="Check for app updates" Command="{Binding CheckAppUpdateCommand}" Margin="0,0,8,0"/>
@@ -49,15 +56,19 @@
             </WrapPanel>
         </StackPanel>
 
-        <ListBox Grid.Row="2" Grid.Column="0" Margin="0,0,12,0"
+        <ListBox Name="ProfileList" Grid.Row="2" Grid.Column="0" Margin="0,0,12,0"
                  ItemsSource="{Binding Profiles}"
                  SelectedItem="{Binding SelectedProfile}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="m:CliProfile">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="●" IsVisible="{Binding Active}" Foreground="LimeGreen"/>
-                        <TextBlock Text="{Binding ProfileName}"/>
-                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding ProfileName}" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <Border Grid.Column="1" Classes="pill success" Margin="8,0,0,0"
+                                IsVisible="{Binding Active}">
+                            <TextBlock Text="ACTIVE"/>
+                        </Border>
+                    </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
@@ -71,9 +82,9 @@
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBox Grid.Column="0" Text="{Binding SelectedProfile.Anomaly}"
                              PlaceholderText="/home/you/Games/GAMMA/anomaly"/>
-                    <Button Grid.Column="1" Classes="path-action" Content="Browse…"
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="Browse…"
                             Command="{Binding BrowseCommand}" CommandParameter="Anomaly"/>
-                    <Button Grid.Column="2" Classes="path-action" Content="Open"
+                    <Button Grid.Column="2" Margin="6,0,0,0" Content="Open"
                             Command="{Binding RevealCommand}" CommandParameter="Anomaly"/>
                 </Grid>
 
@@ -81,9 +92,9 @@
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBox Grid.Column="0" Text="{Binding SelectedProfile.Gamma}"
                              PlaceholderText="/home/you/Games/GAMMA/gamma"/>
-                    <Button Grid.Column="1" Classes="path-action" Content="Browse…"
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="Browse…"
                             Command="{Binding BrowseCommand}" CommandParameter="Gamma"/>
-                    <Button Grid.Column="2" Classes="path-action" Content="Open"
+                    <Button Grid.Column="2" Margin="6,0,0,0" Content="Open"
                             Command="{Binding RevealCommand}" CommandParameter="Gamma"/>
                 </Grid>
 
@@ -91,15 +102,15 @@
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBox Grid.Column="0" Text="{Binding SelectedProfile.Cache}"
                              PlaceholderText="/home/you/Games/GAMMA/cache"/>
-                    <Button Grid.Column="1" Classes="path-action" Content="Browse…"
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="Browse…"
                             Command="{Binding BrowseCommand}" CommandParameter="Cache"/>
-                    <Button Grid.Column="2" Classes="path-action" Content="Open"
+                    <Button Grid.Column="2" Margin="6,0,0,0" Content="Open"
                             Command="{Binding RevealCommand}" CommandParameter="Cache"/>
                 </Grid>
 
                 <TextBlock Text="MO2 profile" Margin="0,4,0,0"/>
                 <TextBox Text="{Binding SelectedProfile.Mo2Profile}"/>
-                <TextBlock Classes="muted" FontSize="11"
+                <TextBlock Classes="caption muted"
                            Text="Name of the Mod Organizer 2 profile, not a path — manage them on the MO2 Profiles page."/>
 
                 <TextBlock Text="Download threads" Margin="0,4,0,0"/>
@@ -108,7 +119,7 @@
 
                 <Expander Header="Advanced (URLs and branches)" Margin="0,4,0,0"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                    <StackPanel Spacing="8">
                         <TextBlock Text="ModPackMaker URL"/>
                         <TextBox Text="{Binding SelectedProfile.ModPackMakerUrl}"/>
                         <TextBlock Text="ModList URL"/>
@@ -130,8 +141,8 @@
 
                 <Expander Header="Cloudflare workaround (stalker-gamma-cli-server)" Margin="0,4,0,0"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                    <StackPanel Spacing="8" Margin="0,8,0,0">
-                        <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="caption muted" TextWrapping="Wrap"
                                    Text="Experimental. If ModDB keeps blocking downloads with a Cloudflare challenge, run the optional stalker-gamma-cli-server (needs Docker) and enter its address here. Leave empty to download directly. Applies to every profile."/>
                         <TextBox Text="{Binding StalkerGammaServerUrl}"
                                  PlaceholderText="http://localhost:5000"/>
