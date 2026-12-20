@@ -56,15 +56,17 @@ public static class ShellText
 
     /// <summary>One line for the status bar after a run, worded from its outcome.</summary>
     public static string Completed(string name, OperationResult result) =>
-        result.Outcome switch
+        result.Summary?.Status
+        ?? result.Outcome switch
         {
             OperationOutcome.Succeeded => $"{name} finished",
             OperationOutcome.Cancelled => $"{name} cancelled",
             _ => $"{name} failed: {FailureHeadline(result)}",
         };
 
-    public static StatusState CompletedState(OperationOutcome outcome) =>
-        outcome switch
+    public static StatusState CompletedState(OperationResult result) =>
+        result.Summary is { IsWarning: true } ? StatusState.Warning
+        : result.Outcome switch
         {
             OperationOutcome.Succeeded => StatusState.Ok,
             OperationOutcome.Cancelled => StatusState.Skipped,

@@ -87,7 +87,7 @@ public class ShellTextTests
     [InlineData(OperationOutcome.Cancelled, StatusState.Skipped)]
     [InlineData(OperationOutcome.Failed, StatusState.Failed)]
     public void CompletedState_MatchesTheOutcome(OperationOutcome outcome, StatusState expected) =>
-        Assert.Equal(expected, ShellText.CompletedState(outcome));
+        Assert.Equal(expected, ShellText.CompletedState(new OperationResult(outcome)));
 
     [Theory]
     [InlineData(PageKey.Install, OperationKind.Install, true)]
@@ -132,5 +132,17 @@ public class ShellTextTests
         Assert.Contains("resumed from the Install page", ShellText.CloseMessage(OperationKind.Install));
         Assert.Contains("resumed from the Updates page", ShellText.CloseMessage(OperationKind.Update));
         Assert.StartsWith("Stop it and quit?", ShellText.CloseMessage(OperationKind.Other));
+    }
+
+    [Fact]
+    public void Completed_PrefersTheRunsSummary()
+    {
+        var result = new OperationResult(
+            OperationOutcome.Failed,
+            Summary: new RunSummary("GAMMA is installed. Steam setup did not finish", "t", "b", IsWarning: true)
+        );
+
+        Assert.Equal("GAMMA is installed. Steam setup did not finish", ShellText.Completed("Install GAMMA", result));
+        Assert.Equal(StatusState.Warning, ShellText.CompletedState(result));
     }
 }

@@ -156,4 +156,18 @@ public sealed class NotificationServiceTests : IDisposable
 
         Assert.False(_shell.Runner.IsBusy);
     }
+
+    [Fact]
+    public void Describe_PrefersTheRunsSummary()
+    {
+        var result = new OperationResult(
+            OperationOutcome.Failed,
+            Summary: new RunSummary(null, "Steam setup did not finish", "GAMMA is installed.", IsWarning: true)
+        );
+
+        var note = NotificationService.Describe(OperationKind.Install, "Install GAMMA", result);
+
+        Assert.Equal("Steam setup did not finish", note.Title);
+        Assert.Equal("GAMMA is installed.", note.Body);
+    }
 }

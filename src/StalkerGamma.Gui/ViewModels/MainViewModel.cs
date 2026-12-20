@@ -382,7 +382,7 @@ public partial class MainViewModel : ViewModelBase
         _runningName = null;
         _runningKind = null;
         StatusText = ShellText.Completed(name, result);
-        StatusState = ShellText.CompletedState(result.Outcome);
+        StatusState = ShellText.CompletedState(result);
         SyncProgress();
     }
 

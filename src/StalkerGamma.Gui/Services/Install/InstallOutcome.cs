@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using StalkerGamma.Gui.Controls;
+using StalkerGamma.Gui.Services.Shell;
 
 namespace StalkerGamma.Gui.Services.Install;
 
@@ -87,13 +89,15 @@ public static class InstallFlow
     /// <param name="canResume">A resume file was left behind.</param>
     /// <param name="steamAppName">The Steam shortcut's name when Steam setup ran to the end.</param>
     /// <param name="steamSkippedReason">Why Steam setup was asked for but couldn't run.</param>
+    /// <param name="steamWarnings">What Steam setup finished but needs the player's attention for.</param>
     public static InstallOutcome Map(
         InstallAction action,
         InstallPhase phase,
         OperationResult result,
         bool canResume,
         string? steamAppName = null,
-        string? steamSkippedReason = null
+        string? steamSkippedReason = null,
+        IReadOnlyList<string>? steamWarnings = null
     )
     {
         var friendly =
@@ -122,13 +126,18 @@ public static class InstallFlow
                     FinishOnSteam: true
                 );
             }
-            return steamAppName is not null
-                ? new(
+            var play = $"Press Play on the PLAY page, or start \"{steamAppName}\" from your Steam library.";
+            if (steamAppName is not null && steamWarnings is { Count: > 0 })
+            {
+                return new(
                     InstallOutcomeKind.Installed,
-                    CalloutSeverity.Success,
+                    CalloutSeverity.Warning,
                     "GAMMA is installed and in Steam",
-                    $"Open Steam and press Play on {EndSentence(steamAppName)}"
-                )
+                    $"{EndSentence(string.Join(" ", steamWarnings))} {play}"
+                );
+            }
+            return steamAppName is not null
+                ? new(InstallOutcomeKind.Installed, CalloutSeverity.Success, "GAMMA is installed and in Steam", play)
                 : new(
                     InstallOutcomeKind.Installed,
                     CalloutSeverity.Success,
@@ -201,6 +210,47 @@ public static class InstallFlow
             friendly.Detail,
             FixInSettings: friendly.Kind == FailureKind.Cloudflare
         );
+    }
+
+    /// <summary>
+    /// How the status bar and the desktop notification word the run, when they'd otherwise say the
+    /// install failed (its Steam setup did) or that Play is ready (GAMMA isn't in Steam).
+    /// </summary>
+    public static RunSummary? Summarize(
+        InstallPhase phase,
+        OperationResult result,
+        string? steamAppName,
+        string? steamSkippedReason
+    )
+    {
+        if (result.Outcome == OperationOutcome.Succeeded)
+        {
+            return steamAppName is not null
+                ? null
+                : new(
+                    steamSkippedReason is null ? null : SteamIncompleteTitle,
+                    "Install finished",
+                    "GAMMA is installed. Open the app to add it to Steam and play.",
+                    IsWarning: steamSkippedReason is not null
+                );
+        }
+        if (phase != InstallPhase.Steam)
+        {
+            return null;
+        }
+        return result.Outcome == OperationOutcome.Failed
+            ? new(
+                SteamIncompleteTitle,
+                "Steam setup did not finish",
+                $"GAMMA is installed. {EndSentence(ShellText.FailureHeadline(result))} Open the app to finish it on the Steam page.",
+                IsWarning: true
+            )
+            : new(
+                SteamIncompleteTitle,
+                "Steam setup stopped",
+                "GAMMA is installed. Open the app to finish it on the Steam page.",
+                IsWarning: true
+            );
     }
 
     private static string EndSentence(string s)

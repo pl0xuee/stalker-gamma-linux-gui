@@ -82,11 +82,64 @@ public sealed class InstallFlowTests
         Assert.Equal(InstallOutcomeKind.Installed, outcome.Kind);
         Assert.Equal(CalloutSeverity.Success, outcome.Severity);
         Assert.Equal("GAMMA is installed and in Steam", outcome.Title);
-        Assert.Equal("Open Steam and press Play on S.T.A.L.K.E.R. G.A.M.M.A.", outcome.Message);
         Assert.Equal(
-            "Open Steam and press Play on GAMMA.",
-            InstallFlow.Map(InstallAction.Gamma, InstallPhase.Steam, Succeeded, false, steamAppName: "GAMMA").Message
+            "Press Play on the PLAY page, or start \"S.T.A.L.K.E.R. G.A.M.M.A.\" from your Steam library.",
+            outcome.Message
         );
+    }
+
+    [Fact]
+    public void Map_SteamWarningsComeBeforeThePlayHint()
+    {
+        var outcome = InstallFlow.Map(
+            InstallAction.Gamma,
+            InstallPhase.Steam,
+            Succeeded,
+            canResume: false,
+            steamAppName: "GAMMA",
+            steamWarnings: ["Steam didn't come back. Start it yourself."]
+        );
+
+        Assert.Equal(InstallOutcomeKind.Installed, outcome.Kind);
+        Assert.Equal(CalloutSeverity.Warning, outcome.Severity);
+        Assert.StartsWith("Steam didn't come back. Start it yourself. Press Play", outcome.Message);
+    }
+
+    [Fact]
+    public void Summarize_SteamFailure_NeverSaysTheInstallFailed()
+    {
+        var result = Failed(FailureKind.Unknown, "Steam couldn't be closed", "Close Steam and try again.");
+
+        var summary = InstallFlow.Summarize(InstallPhase.Steam, result, "GAMMA", null);
+
+        Assert.NotNull(summary);
+        Assert.Equal(InstallFlow.SteamIncompleteTitle, summary.Status);
+        Assert.Equal("Steam setup did not finish", summary.Title);
+        Assert.Equal(
+            "GAMMA is installed. Steam couldn't be closed. Open the app to finish it on the Steam page.",
+            summary.Body
+        );
+        Assert.True(summary.IsWarning);
+        Assert.Equal("Steam setup stopped", InstallFlow.Summarize(InstallPhase.Steam, Cancelled, "GAMMA", null)!.Title);
+    }
+
+    [Fact]
+    public void Summarize_InstallWithoutSteam_DoesNotSayPressPlay()
+    {
+        var skipped = InstallFlow.Summarize(InstallPhase.Install, Succeeded, null, "Steam isn't installed.");
+        var notAsked = InstallFlow.Summarize(InstallPhase.Install, Succeeded, null, null);
+
+        Assert.Equal("GAMMA is installed. Open the app to add it to Steam and play.", skipped!.Body);
+        Assert.True(skipped.IsWarning);
+        Assert.Null(notAsked!.Status);
+        Assert.False(notAsked.IsWarning);
+    }
+
+    [Fact]
+    public void Summarize_LeavesOtherRunsToTheShell()
+    {
+        Assert.Null(InstallFlow.Summarize(InstallPhase.Steam, Succeeded, "GAMMA", null));
+        Assert.Null(InstallFlow.Summarize(InstallPhase.Install, Cancelled, "GAMMA", null));
     }
 
     [Fact]

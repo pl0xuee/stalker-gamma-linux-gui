@@ -67,6 +67,10 @@ public sealed class NotificationService
     /// <summary>What to tell the player about a finished run, worded by what it was and how it ended.</summary>
     public static Notification Describe(OperationKind? kind, string name, OperationResult result)
     {
+        if (result.Summary is { } summary)
+        {
+            return new(summary.Title, summary.Body);
+        }
         var outcome = result.Outcome;
         if (outcome == OperationOutcome.Failed)
         {

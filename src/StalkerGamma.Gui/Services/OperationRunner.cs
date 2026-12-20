@@ -27,11 +27,21 @@ public enum OperationKind
 }
 
 /// <param name="Friendly">The failure explained for the player; null unless the outcome is Failed.</param>
+/// <param name="Summary">How the shell words this run's end, when its kind alone would mislead.</param>
 public sealed record OperationResult(
     OperationOutcome Outcome,
     Exception? Error = null,
-    UserFacingError? Friendly = null
+    UserFacingError? Friendly = null,
+    RunSummary? Summary = null
 );
+
+/// <summary>
+/// The status bar line and desktop notification for a run that ended differently from what its
+/// kind suggests, e.g. an install whose Steam setup didn't finish.
+/// </summary>
+/// <param name="Status">One line for the status bar; null for the usual "… finished".</param>
+/// <param name="IsWarning">Show it as a warning rather than by the outcome.</param>
+public sealed record RunSummary(string? Status, string Title, string Body, bool IsWarning);
 
 /// <summary>
 /// Runs one operation at a time (the engine's GammaProgress/StalkerGammaSettings singletons are
@@ -86,7 +96,8 @@ public class OperationRunner(
         bool usesEngine = true,
         bool quiet = false,
         bool useAnomalyMirror = false,
-        bool useGitRepoMirror = false
+        bool useGitRepoMirror = false,
+        Func<OperationResult, RunSummary?>? summarize = null
     )
     {
         var run = new Run(quiet);
@@ -184,6 +195,10 @@ public class OperationRunner(
                 CurrentKind = null;
                 IsBusy = false;
             }
+        }
+        if (summarize?.Invoke(result) is { } summary)
+        {
+            result = result with { Summary = summary };
         }
         if (!quiet)
         {

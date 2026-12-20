@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -555,7 +556,7 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
                 InstallOutcomeKind.Cancelled,
                 CalloutSeverity.Info,
                 "Install not started",
-                "You cancelled the checks before the install. Nothing was changed."
+                "You cancelled the checks, so nothing was downloaded or installed."
             );
         }
         finally
@@ -709,6 +710,7 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
         }
 
         var phase = plan.ArchivePath is null ? InstallPhase.Install : InstallPhase.Archive;
+        IReadOnlyList<string> steamWarnings = [];
         var result = await _runner.RunAsync(
             resume ? "Resume install" : "Install GAMMA",
             async (sp, ct) =>
@@ -729,13 +731,14 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
                         );
                     }
                     phase = InstallPhase.Steam;
-                    await AddToSteamAsync(steam, ct);
+                    steamWarnings = await AddToSteamAsync(steam, ct);
                 }
             },
             OperationKind.Install,
             options.DownloadThreads,
             useAnomalyMirror: options.UseAnomalyMirror,
-            useGitRepoMirror: options.UseGitRepoMirror
+            useGitRepoMirror: options.UseGitRepoMirror,
+            summarize: r => InstallFlow.Summarize(phase, r, plan.Steam?.AppName, plan.SteamSkippedReason)
         );
 
         var canResume = _resume.Find(gamma) is not null;
@@ -750,7 +753,8 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
             result,
             canResume,
             plan.Steam?.AppName,
-            plan.SteamSkippedReason
+            plan.SteamSkippedReason,
+            steamWarnings
         );
         Refresh();
     }
@@ -820,7 +824,8 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
         };
     }
 
-    private async Task AddToSteamAsync(SteamSetupContext steam, CancellationToken ct)
+    /// <returns>What finished but needs the player's attention.</returns>
+    private async Task<IReadOnlyList<string>> AddToSteamAsync(SteamSetupContext steam, CancellationToken ct)
     {
         _log.Append("Install finished. Adding GAMMA to Steam.");
         var steps = SteamIntegrationService.StepNames;
@@ -833,16 +838,18 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
             }
             _progress.ReportOverall(0, "Adding GAMMA to Steam");
         });
-        await _steamIntegration.RunAsync(
+        var result = await _steamIntegration.RunAsync(
             steam,
             (index, state, detail) =>
                 Dispatcher.UIThread.Post(() =>
                 {
+                    // Skipped ("Already done") and Warning steps finished; their detail says how.
                     var rowState = state switch
                     {
                         StepState.Running => RowState.Active,
-                        StepState.Ok => RowState.Done,
-                        _ => RowState.Failed,
+                        StepState.Failed => RowState.Failed,
+                        StepState.Pending => RowState.Queued,
+                        _ => RowState.Done,
                     };
                     _progress.ReportRow(steps[index], "Steam", null, detail, rowState);
                     var done = state == StepState.Running ? index : index + 1;
@@ -851,6 +858,7 @@ public partial class InstallViewModel : ViewModelBase, IPageViewModel
             ct
         );
         _log.Append($"GAMMA is in Steam as \"{steam.AppName}\".");
+        return result.Warnings;
     }
 
     /// <summary>Adds the default profile under <see cref="InstallRoot"/> and saves it.</summary>
