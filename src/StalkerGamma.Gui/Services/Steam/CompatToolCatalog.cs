@@ -98,31 +98,33 @@ public partial class CompatToolCatalog
         return roots;
     }
 
-    private static IEnumerable<CompatTool> ScanCustomRoot(string root)
+    private static IEnumerable<CompatTool> ScanCustomRoot(string root) =>
+        SubDirectories(root).Select(ReadCustomTool).OfType<CompatTool>();
+
+    /// <summary>
+    /// The custom Proton build in <paramref name="toolDir"/>, named as its
+    /// compatibilitytool.vdf names it; null when the folder isn't one.
+    /// </summary>
+    internal static CompatTool? ReadCustomTool(string toolDir)
     {
-        foreach (var toolDir in SubDirectories(root))
+        var vdf = Path.Join(toolDir, "compatibilitytool.vdf");
+        if (!File.Exists(vdf) || !File.Exists(Path.Join(toolDir, "proton")))
         {
-            var vdf = Path.Join(toolDir, "compatibilitytool.vdf");
-            if (!File.Exists(vdf) || !File.Exists(Path.Join(toolDir, "proton")))
-            {
-                continue;
-            }
-            Dictionary<string, object>? tools;
-            try
-            {
-                tools = TextVdf.Map(TextVdf.Parse(File.ReadAllText(vdf)), "compatibilitytools", "compat_tools");
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                continue;
-            }
-            // The first key inside compat_tools is the name CompatToolMapping uses.
-            if (tools?.FirstOrDefault() is not { Key: { } name, Value: Dictionary<string, object> tool })
-            {
-                continue;
-            }
-            yield return new CompatTool(name, TextVdf.Str(tool, "display_name") ?? name, toolDir);
+            return null;
         }
+        Dictionary<string, object>? tools;
+        try
+        {
+            tools = TextVdf.Map(TextVdf.Parse(File.ReadAllText(vdf)), "compatibilitytools", "compat_tools");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+        // The first key inside compat_tools is the name CompatToolMapping uses.
+        return tools?.FirstOrDefault() is { Key: { } name, Value: Dictionary<string, object> tool }
+            ? new CompatTool(name, TextVdf.Str(tool, "display_name") ?? name, toolDir)
+            : null;
     }
 
     private static IEnumerable<CompatTool> ScanLibrary(string library)
@@ -162,7 +164,8 @@ public partial class CompatToolCatalog
         return libraries.Select(p => Path.TrimEndingDirectorySeparator(p)).Distinct();
     }
 
-    private static string[] SubDirectories(string dir)
+    /// <summary>The folders in <paramref name="dir"/>; none when it's missing or unreadable.</summary>
+    internal static string[] SubDirectories(string dir)
     {
         try
         {

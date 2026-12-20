@@ -632,7 +632,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         GeProgressText = "Looking up the latest release";
         UpdateActions();
 
-        string? installedTag = null;
+        string? installedTool = null;
         var result = await _runner.RunAsync(
             "Download GE-Proton",
             async (_, ct) =>
@@ -650,8 +650,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
                     lastReport = clock.Elapsed;
                     Dispatcher.UIThread.Post(() => ReportDownload(release, done));
                 });
-                await _protonDownload.InstallAsync(release, steamRoot, bytes, ct);
-                installedTag = release.Tag;
+                installedTool = (await _protonDownload.InstallAsync(release, steamRoot, bytes, ct)).InternalName;
             },
             OperationKind.Other,
             usesEngine: false
@@ -661,9 +660,9 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         {
             ShowFailure("GE-Proton didn't download", result);
         }
-        if (installedTag is not null)
+        if (installedTool is not null)
         {
-            _preferredTool = installedTag;
+            _preferredTool = installedTool;
         }
         await RefreshAsync(refreshProtontricks: false);
     }
