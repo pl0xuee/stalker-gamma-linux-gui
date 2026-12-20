@@ -2,64 +2,294 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StalkerGamma.Gui.ViewModels"
              xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:v="using:StalkerGamma.Gui.Views"
+             xmlns:h="using:StalkerGamma.Gui.Views.Home"
              x:Class="StalkerGamma.Gui.Views.HomeView"
              x:DataType="vm:HomeViewModel">
-    <Grid RowDefinitions="Auto,*">
-        <c:PageHeader Eyebrow="PLAY" Title="S.T.A.L.K.E.R. G.A.M.M.A."
-                      Description="Launch the game and check that everything is in order."/>
 
-        <Panel Grid.Row="1">
-            <c:EmptyState Icon="{StaticResource Icon.Download}" IsVisible="{Binding IsNotInstalled}"
+    <UserControl.Resources>
+        <ControlTheme x:Key="{x:Type h:HomeCardHeader}" TargetType="h:HomeCardHeader">
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="20">
+                        <PathIcon Classes="muted" Data="{TemplateBinding Icon}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Classes="small muted" Text="{TemplateBinding Text}"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <ContentPresenter Grid.Column="2" Content="{TemplateBinding Status}"
+                                          VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <!-- Status cards: two by two while there's room for two readable columns, stacked below that. -->
+    <UserControl.Styles>
+        <Style Selector="Border.status-card">
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+        </Style>
+        <Style Selector="Border.status-card.left">
+            <Setter Property="Grid.Column" Value="0"/>
+            <Setter Property="Margin" Value="0,0,8,16"/>
+        </Style>
+        <Style Selector="Border.status-card.right">
+            <Setter Property="Grid.Column" Value="1"/>
+            <Setter Property="Margin" Value="8,0,0,16"/>
+        </Style>
+        <Style Selector="Border#DiskCard, Border#SteamCard">
+            <Setter Property="Grid.Row" Value="1"/>
+        </Style>
+        <ContainerQuery Name="HomePage" Query="max-width:759">
+            <Style Selector="Border.status-card.left, Border.status-card.right">
+                <Setter Property="Grid.Column" Value="0"/>
+                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                <Setter Property="Margin" Value="0,0,0,16"/>
+            </Style>
+            <Style Selector="Border#UpdatesCard">
+                <Setter Property="Grid.Row" Value="1"/>
+            </Style>
+            <Style Selector="Border#SteamCard">
+                <Setter Property="Grid.Row" Value="2"/>
+            </Style>
+            <Style Selector="Border#DiskCard">
+                <Setter Property="Grid.Row" Value="3"/>
+            </Style>
+        </ContainerQuery>
+    </UserControl.Styles>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,16,0">
+        <StackPanel MaxWidth="{StaticResource Size.PageMaxWidth}" HorizontalAlignment="Stretch"
+                    Container.Name="HomePage" Container.Sizing="Width">
+            <c:PageHeader Eyebrow="PLAY" Title="S.T.A.L.K.E.R. G.A.M.M.A."
+                          Description="Launch the game and check that everything is in order."/>
+
+            <!-- The one thing to do next -->
+            <c:HeroCard Margin="0,0,0,16">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="eyebrow" Text="{Binding Hero.Eyebrow}"/>
+                        <TextBlock Classes="title" Text="{Binding Hero.Title}" TextWrapping="Wrap"/>
+                        <TextBlock Classes="small muted" Text="{Binding Hero.Text}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <StackPanel Spacing="8" HorizontalAlignment="Left">
+                        <Button Name="HeroButton" Classes="accent large" MinWidth="200"
+                                HorizontalAlignment="Left" HorizontalContentAlignment="Center"
+                                Command="{Binding HeroActionCommand}" IsEnabled="{Binding Hero.CanAct}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <c:StatusIcon State="Running" IsVisible="{Binding Hero.IsActive}"/>
+                                <PathIcon Data="{Binding Hero.Kind, Converter={x:Static v:HomeView.HeroIcon}}"
+                                          IsVisible="{Binding !Hero.IsActive}"/>
+                                <TextBlock Text="{Binding Hero.Button}"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Classes="caption muted" Text="{Binding Hero.Caption}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Hero.Caption, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </c:HeroCard>
+
+            <c:Callout Severity="Danger" Margin="0,0,0,16"
+                       IsVisible="{Binding HasNotice}"
+                       Title="{Binding Notice.Title}" Message="{Binding Notice.Message}"
+                       IsDismissible="True" DismissCommand="{Binding DismissNoticeCommand}"/>
+
+            <!-- Nothing installed: one placeholder instead of four empty cards -->
+            <c:EmptyState Icon="{StaticResource Icon.Radiation}" Margin="0,16,0,0"
+                          IsVisible="{Binding !HasInstall}"
                           Title="Nothing installed yet"
-                          Message="Install GAMMA to get started.">
-                <c:EmptyState.Action>
-                    <Button Classes="accent large" Command="{Binding OpenInstallCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="{StaticResource Icon.Download}"/>
-                            <TextBlock Text="Install GAMMA"/>
-                        </StackPanel>
-                    </Button>
-                </c:EmptyState.Action>
-            </c:EmptyState>
+                          Message="Install GAMMA to get started. Its version, updates, Steam setup and disk use show up here once it's in place."/>
 
-            <c:EmptyState Icon="{StaticResource Icon.History}" IsVisible="{Binding IsInstallUnfinished}"
-                          Title="The install didn't finish"
-                          Message="Resume it to pick up where it stopped. Everything that already finished is skipped.">
-                <c:EmptyState.Action>
-                    <Button Classes="accent large" Command="{Binding OpenInstallCommand}">
+            <StackPanel IsVisible="{Binding HasInstall}">
+                <!-- Quick actions -->
+                <WrapPanel Margin="0,0,0,16">
+                    <WrapPanel.Styles>
+                        <Style Selector="Button.ghost">
+                            <Setter Property="Margin" Value="0,0,8,0"/>
+                        </Style>
+                    </WrapPanel.Styles>
+                    <Button Classes="ghost" Command="{Binding OpenGammaFolderCommand}" IsVisible="{Binding CanOpenGamma}"
+                            ToolTip.Tip="Open the GAMMA folder: mods, profiles and Mod Organizer.">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="{StaticResource Icon.Download}"/>
-                            <TextBlock Text="Resume install"/>
+                            <PathIcon Data="{StaticResource Icon.FolderOpen}"/>
+                            <TextBlock Text="GAMMA folder"/>
                         </StackPanel>
                     </Button>
-                </c:EmptyState.Action>
-            </c:EmptyState>
+                    <Button Classes="ghost" Command="{Binding OpenAnomalyFolderCommand}" IsVisible="{Binding CanOpenAnomaly}"
+                            ToolTip.Tip="Open the Anomaly folder: the game itself, its logs and settings.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Folder}"/>
+                            <TextBlock Text="Anomaly folder"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Command="{Binding OpenSavesFolderCommand}" IsVisible="{Binding CanOpenSaves}"
+                            ToolTip.Tip="Open the folder with your saved games.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Archive}"/>
+                            <TextBlock Text="Saves"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Command="{Binding OpenPrefixCommand}" IsVisible="{Binding CanOpenPrefix}"
+                            ToolTip.Tip="Open the Wine folder Proton runs GAMMA in. Its drive_c is what the game sees as C:.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Terminal}"/>
+                            <TextBlock Text="Proton prefix"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" Command="{Binding OpenToolsCommand}"
+                            ToolTip.Tip="Check every GAMMA and Anomaly file and fix what's missing or damaged.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Shield}"/>
+                            <TextBlock Text="Verify &amp; repair"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
 
-            <c:EmptyState Icon="{StaticResource Icon.History}" IsVisible="{Binding IsUpdateUnfinished}"
-                          Title="An update didn't finish"
-                          Message="Resume it before you play, so every mod is on the same version.">
-                <c:EmptyState.Action>
-                    <Button Classes="accent large" Command="{Binding OpenUpdatesCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="{StaticResource Icon.Refresh}"/>
-                            <TextBlock Text="Resume update"/>
+                <!-- Last crash -->
+                <Border Classes="card" Margin="0,0,0,16" IsVisible="{Binding HasCrash}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <PathIcon Classes="danger" Data="{StaticResource Icon.Bug}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Classes="title" Text="Last crash" Margin="8,0,0,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Classes="mono muted" Text="{Binding CrashWhen}"
+                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                        <Border Classes="inset">
+                            <SelectableTextBlock Classes="mono" Text="{Binding CrashPreview}"
+                                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                        <Expander Classes="flat" Header="Full crash report" IsVisible="{Binding CrashHasMore}">
+                            <Border Classes="inset" MaxHeight="320">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                                    <SelectableTextBlock Classes="mono" Text="{Binding Crash.Excerpt}"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Expander>
+                        <WrapPanel>
+                            <Button Command="{Binding CopyCrashCommand}" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.Copy}"/>
+                                    <TextBlock Text="{Binding CopyCrashLabel}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost" Command="{Binding OpenCrashLogCommand}" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.ExternalLink}"/>
+                                    <TextBlock Text="Open log"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost" Command="{Binding OpenLogsFolderCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource Icon.FolderOpen}"/>
+                                    <TextBlock Text="Open logs folder"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="caption muted" TextWrapping="Wrap"
+                                       Text="GAMMA support on Discord asks for this. Paste it in #help with a description of what you were doing."/>
+                            <TextBlock Classes="mono muted" Text="{Binding CrashPath}" TextTrimming="PathSegmentEllipsis"
+                                       ToolTip.Tip="{Binding Crash.Path}"/>
                         </StackPanel>
-                    </Button>
-                </c:EmptyState.Action>
-            </c:EmptyState>
+                    </StackPanel>
+                </Border>
 
-            <c:EmptyState Icon="{StaticResource Icon.Radiation}" IsVisible="{Binding IsInstalled}"
-                          Title="GAMMA is installed"
-                          Message="{Binding InstalledText}">
-                <c:EmptyState.Action>
-                    <Button Classes="accent large" Command="{Binding OpenSteamCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PathIcon Data="{StaticResource Icon.Steam}"/>
-                            <TextBlock Text="Set up Steam"/>
-                        </StackPanel>
-                    </Button>
-                </c:EmptyState.Action>
-            </c:EmptyState>
-        </Panel>
-    </Grid>
+                <!-- Status at a glance -->
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <Border Name="VersionCard" Classes="card status-card left">
+                        <DockPanel>
+                            <h:HomeCardHeader DockPanel.Dock="Top" Icon="{StaticResource Icon.Archive}" Text="Installed version"/>
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="title" Text="{Binding Version.Value}"
+                                           FontFamily="{StaticResource FontFamily.Mono}"
+                                           IsVisible="{Binding Version.IsCommit}"/>
+                                <TextBlock Classes="title" Text="{Binding Version.Value}"
+                                           IsVisible="{Binding !Version.IsCommit}"/>
+                                <TextBlock Classes="caption muted" Text="{Binding Version.Detail}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Name="UpdatesCard" Classes="card status-card right">
+                        <DockPanel>
+                            <h:HomeCardHeader DockPanel.Dock="Top" Icon="{StaticResource Icon.Refresh}" Text="Updates">
+                                <Panel>
+                                    <c:StatusIcon State="{Binding Updates.Kind, Converter={x:Static v:HomeView.UpdatesState}}"
+                                                  IsVisible="{Binding Updates.Kind, Converter={x:Static v:HomeView.IsNot}, ConverterParameter=Waiting}"/>
+                                    <Border Classes="pill amber"
+                                            IsVisible="{Binding Updates.Kind, Converter={x:Static v:HomeView.Is}, ConverterParameter=Waiting}">
+                                        <TextBlock Text="NEW"/>
+                                    </Border>
+                                </Panel>
+                            </h:HomeCardHeader>
+                            <StackPanel DockPanel.Dock="Top" Spacing="4">
+                                <TextBlock Classes="title" Text="{Binding Updates.Title}" TextWrapping="Wrap"/>
+                                <TextBlock Classes="caption muted" Text="{Binding Updates.Detail}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Classes="small" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0"
+                                    Content="{Binding Updates.Action}" Command="{Binding OpenUpdatesCommand}"
+                                    IsVisible="{Binding Updates.Action, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Name="SteamCard" Classes="card status-card left">
+                        <DockPanel>
+                            <h:HomeCardHeader DockPanel.Dock="Top" Icon="{StaticResource Icon.Steam}" Text="Steam">
+                                <c:StatusIcon State="{Binding Steam, Converter={x:Static v:HomeView.SteamState}}"/>
+                            </h:HomeCardHeader>
+                            <StackPanel DockPanel.Dock="Top" Spacing="8">
+                                <TextBlock Classes="title" Text="{Binding Steam.Title}" TextTrimming="CharacterEllipsis"/>
+                                <WrapPanel IsVisible="{Binding Steam.Kind, Converter={x:Static v:HomeView.Is}, ConverterParameter=Added}">
+                                    <Border Classes="chip" Margin="0,0,8,4"
+                                            IsVisible="{Binding Steam.Proton, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <TextBlock Text="{Binding Steam.Proton}"/>
+                                    </Border>
+                                    <Border Classes="chip danger" Margin="0,0,8,4"
+                                            IsVisible="{Binding Steam.Proton, Converter={x:Static ObjectConverters.IsNull}}">
+                                        <TextBlock Text="no Proton set"/>
+                                    </Border>
+                                    <Border Classes="chip success" Margin="0,0,8,4" IsVisible="{Binding Steam.PrefixReady}">
+                                        <TextBlock Text="prefix ok"/>
+                                    </Border>
+                                    <Border Classes="chip danger" Margin="0,0,8,4" IsVisible="{Binding !Steam.PrefixReady}">
+                                        <TextBlock Text="prefix missing"/>
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Classes="caption muted" Text="{Binding Steam.Detail}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Steam.Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            </StackPanel>
+                            <Button Classes="small" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0"
+                                    Content="Set up" Command="{Binding OpenSteamCommand}"
+                                    IsVisible="{Binding Steam.NeedsSetup}"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Name="DiskCard" Classes="card status-card right">
+                        <DockPanel>
+                            <h:HomeCardHeader DockPanel.Dock="Top" Icon="{StaticResource Icon.Disk}" Text="Disk use"/>
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                                    <TextBlock Classes="small muted" Text="Anomaly"/>
+                                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding AnomalySize}" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="1" Classes="small muted" Text="GAMMA"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding GammaSize}" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="2" Classes="small muted" Text="Download cache"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Text="{Binding CacheSize}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Border Classes="divider"/>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="small muted" Text="Free on the GAMMA drive" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding FreeSpace}" HorizontalAlignment="Right"
+                                               Classes.danger="{Binding FreeSpaceLow}"/>
+                                </Grid>
+                                <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding FreeSpaceLow}"
+                                           Text="Under 20 GB left. Updates and Proton's shader cache need room to grow."/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>
