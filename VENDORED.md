@@ -39,40 +39,39 @@ Dropped in the 1.47.0 sync:
 
 Only the engine projects are vendored; the CLI project itself is not. The GUI re-implements the
 CLI's command logic on top of the engine, so every upstream command and option is listed here with
-where the GUI does the same thing, or why it doesn't. Locations marked *planned* belong to the
-redesign in progress; the rest exist today.
+where the GUI does the same thing, or why it doesn't.
 
 | Upstream command / option | GUI location |
 |---------------------------|--------------|
-| `full-install` | `GammaOperations.FullInstallAsync`, Install page (*planned*; today `InstallViewModel`) |
-| `full-install --offline-archive-path` | Install page, Install source "Offline archive" (`Services/Install/OfflineArchiveService.cs`, port of `Utilities/OfflineArchiveUtility.cs`) (*planned*) |
+| `full-install` | `GammaOperations.FullInstallAsync`, Install page (`InstallViewModel`) and Tools page "Repair GAMMA" |
+| `full-install --offline-archive-path` | Install page, advanced: Install source "Offline archive" (`Services/Install/OfflineArchiveService.cs`, port of `Utilities/OfflineArchiveUtility.cs`) |
 | `full-install --mod-pack-maker-path`, `--mod-list-path` | Install page, advanced: offline mod list files |
 | `full-install --minimal`, `--skip-github-downloads`, `--skip-extract-on-hash-match` | Install page, advanced options (`InstallRunOptions`) |
 | `full-install`/`update apply --preserve-user-settings`, `--preserve-mcm-settings` | Install and Updates page checkboxes (`InstallRunOptions`, `UpdateRunOptions`) |
 | `full-install`/`anomaly install --use-anomaly-mirror` | Install page, advanced checkbox |
-| `full-install`/`update apply --use-git-repo-mirror` | Install and Updates page checkbox (*planned*; today forced off in `SettingsService`) |
-| `full-install`/`update apply --download-threads` | Profile `DownloadThreads` on the Settings page, overridable per run (`InstallRunOptions.DownloadThreads`, `UpdateRunOptions.DownloadThreads`, *planned*), clamped to 1..20 like the CLI's `[Range]` (*planned*) |
+| `full-install`/`update apply --use-git-repo-mirror` | Install and Updates page "GAMMA repo mirror" checkbox (`InstallRunOptions.UseGitRepoMirror`, `UpdateRunOptions.UseGitRepoMirror`), passed through `OperationRunner` to `SettingsService.ApplyActiveProfileToEngine` |
+| `full-install`/`update apply --download-threads` | Profile `DownloadThreads` on the Settings page, overridable per run (`InstallRunOptions.DownloadThreads`, `UpdateRunOptions.DownloadThreads`), clamped to 1..20 like the CLI's `[Range]` (`CliProfile.ClampDownloadThreads`) |
 | `full-install`/`update apply --resume` | `ResumeService` plus the Resume buttons on Install and Updates; also automatic after a dropped connection (`NetworkErrors`) |
-| `full-install`/`update apply --stalker-gamma-server-url` | Settings > Network, `GuiSettings.StalkerGammaServerUrl` (*planned*) |
-| `full-install`/`update apply`/`anomaly install --cf-cookie`, `--user-agent` (and `STALKER_GAMMA_CF_COOKIE`, `STALKER_GAMMA_USER_AGENT`) | Settings > Network, `GuiSettings.ModDbCookie`/`ModDbUserAgent` in `gui-settings.json` (mode 0600), applied as `StalkerGammaSettings.ModDbBrowserSession` (*planned*) |
+| `full-install`/`update apply --stalker-gamma-server-url` | Settings > Network, `GuiSettings.StalkerGammaServerUrl` |
+| `full-install`/`update apply`/`anomaly install --cf-cookie`, `--user-agent` (and `STALKER_GAMMA_CF_COOKIE`, `STALKER_GAMMA_USER_AGENT`) | Settings > Network, `GuiSettings.ModDbCookie`/`ModDbUserAgent` in `gui-settings.json` (mode 0600), applied as `StalkerGammaSettings.ModDbBrowserSession` |
 | `full-install`/`update apply --verbose` | Not needed: the log pane and log file always get every engine message |
 | `--json` (every command) | Not needed: the GUI consumes engine events directly |
 | `--add-folders-to-win-defender-exclusion`, `--enable-long-paths` | Not implemented (Windows only) |
-| `update check` | Updates page (`UpdatesViewModel`), background checks (`Services/Updates/UpdateCheckService.cs`, *planned*) |
-| `update apply` | `GammaOperations.ApplyUpdatesAsync`, Updates page (*planned*; today `UpdatesViewModel`). Must call `.WithSkipInstalledModOrganizer()` like upstream `Update.cs` (#76) |
-| `anomaly install` | `GammaOperations.InstallAnomalyAsync` (*planned*; today `InstallViewModel`) |
-| `anomaly check` | Tools page, `AnomalyService.CheckAsync` (*planned* move from Install's advanced section) |
-| `anomaly purge-shader-cache`, `anomaly delete-reshade` | Tools page, `AnomalyService` (*planned* move from Install's advanced section) |
-| `cache prune check`, `cache prune apply` | Tools page, `Services/Maintenance/CachePruneService.cs` (*planned*) |
-| `cache backup --output` | Tools page "Create offline archive", `Services/Maintenance/OfflineBackupService.cs` (*planned*) |
+| `update check` | Updates page (`UpdatesViewModel`), background checks (`Services/Updates/UpdateCheckService.cs`, `BackgroundUpdateChecker.cs`) |
+| `update apply` | `GammaOperations.ApplyUpdatesAsync`, Updates page (`UpdatesViewModel`, `Services/Updates/UpdateApplier.cs`). Must call `.WithSkipInstalledModOrganizer()` like upstream `Update.cs` (#76) |
+| `anomaly install` | `GammaOperations.InstallAnomalyAsync`, Install page and Tools page "Reinstall Anomaly" |
+| `anomaly check` | Tools page "Verify Anomaly", `AnomalyService.CheckAsync` |
+| `anomaly purge-shader-cache`, `anomaly delete-reshade` | Tools page, `AnomalyService.PurgeShaderCache`, `AnomalyService.DeleteReshade` |
+| `cache prune check`, `cache prune apply` | Tools page, `Services/Maintenance/CachePruneService.cs` |
+| `cache backup --output` | Tools page "Create offline archive", `Services/Maintenance/OfflineBackupService.cs` |
 | `config create`, `list`, `use`, `delete`, `set`, `info`, `config` (show active) | Settings page (`SettingsViewModel`), same `settings.json` |
-| `mo2 config get selected-profile`, `mo2 config set selected-profile`, `mo2 profiles list`, `mo2 profile delete` | MO2 Profiles page (`Mo2ProfilesViewModel`; `Mo2ProfileService`, *planned*) |
+| `mo2 config get selected-profile`, `mo2 config set selected-profile`, `mo2 profiles list`, `mo2 profile delete` | MO2 Profiles page (`Mo2ProfilesViewModel`, `Mo2ProfileService`) |
 | `mo2 profile list mods`, `mo2 mod status`, `mo2 mod enable`, `mo2 mod disable` | Mods page (`ModsViewModel`) |
 | `mo2 mod delete` | Mods page "Remove from profile" (removes the modlist entry, like the CLI); "Delete files from disk" is GUI-only |
 | `debug logs` | Log pane "Open log file", Settings page log and config folder buttons |
 | `debug hash-install` | Not implemented (zips SHA-256 hashes of the Anomaly, GAMMA and cache folders for upstream bug reports) |
 | `gog fix-install` | Not implemented (repairs `ModOrganizer.ini` paths written by the Windows GOG installer) |
-| `STALKER_GAMMA_APPDATA` | Config folder override (`AppPaths`, *planned*) |
+| `STALKER_GAMMA_APPDATA` | Config folder override (`AppPaths.ConfigDirVariable`) |
 | `STALKER_GAMMA_7Z_PATH`, `STALKER_GAMMA_CURL_DNS_SERVERS` | `Services/SetupUtilitiesService.cs`, as in the CLI |
 
 CLI-side helpers ported into the GUI: `FullInstallCmd`, `UpdateCmds`, `AnomalyInstallCmd`,
