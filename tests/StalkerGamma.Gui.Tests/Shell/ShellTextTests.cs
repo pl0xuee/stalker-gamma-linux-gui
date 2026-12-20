@@ -112,6 +112,13 @@ public class ShellTextTests
         Assert.Equal(expected, ShellText.Badge(count));
 
     [Theory]
+    [InlineData(0, "UPDATES")]
+    [InlineData(1, "UPDATES · 1 update available")]
+    [InlineData(120, "UPDATES · 120 updates available")]
+    public void UpdatesNavTip_SaysWhatTheDotCounts(int count, string expected) =>
+        Assert.Equal(expected, ShellText.UpdatesNavTip("UPDATES", count));
+
+    [Theory]
     [InlineData("0.2.0", "v0.2.0")]
     [InlineData("v0.3.1", "v0.3.1")]
     [InlineData(" V1.0.0 ", "v1.0.0")]

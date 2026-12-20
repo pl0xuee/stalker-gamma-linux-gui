@@ -49,6 +49,10 @@ public sealed partial class NavItem(
     public partial string? BadgeText { get; set; }
 
     public bool HasBadge => !string.IsNullOrEmpty(BadgeText);
+
+    /// <summary>The tooltip in the narrow rail, where only the icon shows; says what the badge counts.</summary>
+    [ObservableProperty]
+    public partial string Tip { get; set; } = name;
 }
 
 /// <summary>A button on an alert banner.</summary>
@@ -424,6 +428,7 @@ public partial class MainViewModel : ViewModelBase
     private void SyncUpdateStatus()
     {
         _updatesItem.BadgeText = ShellText.Badge(_updateStatus.PendingCount);
+        _updatesItem.Tip = ShellText.UpdatesNavTip(_updatesItem.Name, _updateStatus.PendingCount);
         var update = _updateStatus.AppUpdate;
         HasAppUpdate = update is not null;
         VersionTip = update is null

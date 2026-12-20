@@ -34,6 +34,10 @@
         <Style Selector="GridSplitter#LogSplitter:pointerover">
             <Setter Property="Background" Value="{StaticResource Brush.Amber}"/>
         </Style>
+        <!-- The narrow rail's stand-ins for the badge and the version dot; shown by the Shell query -->
+        <Style Selector="Panel.nav-dot, Panel#CompactFooter">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
         <Style Selector="Button#VersionButton">
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="Padding" Value="6,2,4,2"/>
@@ -46,11 +50,11 @@
             <Style Selector="StackPanel#Brand, StackPanel#RailFooter, StackPanel.nav-text, Panel.nav-badge">
                 <Setter Property="IsVisible" Value="False"/>
             </Style>
-            <Style Selector="PathIcon#BrandMark">
+            <Style Selector="PathIcon#BrandMark, Panel.nav-dot, Panel#CompactFooter">
                 <Setter Property="IsVisible" Value="True"/>
             </Style>
             <Style Selector="ListBox.nav ListBoxItem" x:DataType="vm:NavItem">
-                <Setter Property="ToolTip.Tip" Value="{Binding Name}"/>
+                <Setter Property="ToolTip.Tip" Value="{Binding Tip}"/>
                 <Setter Property="Padding" Value="20,14"/>
             </Style>
             <Style Selector="DockPanel#Page">
@@ -87,6 +91,11 @@
                                 <Grid ColumnDefinitions="Auto,*,Auto">
                                     <PathIcon Classes="nav-icon" Data="{Binding Geometry}"
                                               VerticalAlignment="Center"/>
+                                    <Panel Classes="nav-dot" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                           Margin="0,-3,-4,0">
+                                        <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Amber}"
+                                                 IsVisible="{Binding HasBadge}"/>
+                                    </Panel>
                                     <StackPanel Grid.Column="1" Classes="nav-text" VerticalAlignment="Center"
                                                 Spacing="1" Margin="12,0,0,0">
                                         <TextBlock Classes="nav-label" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
@@ -117,6 +126,17 @@
                         </StackPanel>
                         <TextBlock Classes="caption muted" Text="Engine by FaithBeam"/>
                     </StackPanel>
+                    <!-- Narrow rail: the footer is hidden, so a found app release gets its own button -->
+                    <Panel Name="CompactFooter" Grid.Row="2" Margin="0,8,0,16">
+                        <Button Classes="icon" HorizontalAlignment="Center" IsVisible="{Binding HasAppUpdate}"
+                                Command="{Binding OpenAppSettingsCommand}" ToolTip.Tip="{Binding VersionTip}">
+                            <Panel Width="24" Height="24">
+                                <PathIcon Data="{StaticResource Icon.Info}"/>
+                                <Ellipse Width="8" Height="8" Fill="{StaticResource Brush.Amber}"
+                                         HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                            </Panel>
+                        </Button>
+                    </Panel>
                 </Grid>
             </Border>
 

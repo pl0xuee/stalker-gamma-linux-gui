@@ -123,6 +123,15 @@ public static class ShellText
             _ => count.ToString(CultureInfo.InvariantCulture),
         };
 
+    /// <summary>The Updates rail item's tooltip in the narrow rail, where the count shows as a dot.</summary>
+    public static string UpdatesNavTip(string name, int count) =>
+        count switch
+        {
+            <= 0 => name,
+            1 => $"{name} · 1 update available",
+            _ => $"{name} · {count.ToString(CultureInfo.InvariantCulture)} updates available",
+        };
+
     /// <summary>"v0.2.0" from "0.2.0" or "v0.2.0".</summary>
     public static string Version(string version) =>
         "v" + version.Trim().TrimStart('v', 'V');
