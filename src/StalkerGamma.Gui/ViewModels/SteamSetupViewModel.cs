@@ -61,7 +61,7 @@ public partial class SteamSetupViewModel : ViewModelBase
     public partial bool ConfirmRestart { get; set; }
 
     [ObservableProperty]
-    public partial string AppName { get; set; } = "STALKER GAMMA";
+    public partial string AppName { get; set; } = Services.Steam.SteamIntegrationService.DefaultAppName;
 
     /// <summary>Bound by the view to grey out actions while an operation runs.</summary>
     public OperationRunner Runner => _runner;

@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -37,15 +38,15 @@ public partial class SettingsViewModel : ViewModelBase
     /// <summary>Global (not per-profile) stalker-gamma-cli-server address; empty = download directly.</summary>
     public string StalkerGammaServerUrl
     {
-        get => _settings.Settings.StalkerGammaServerUrl ?? "";
+        get => _gui.Current.StalkerGammaServerUrl ?? "";
         set
         {
             var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            if (_settings.Settings.StalkerGammaServerUrl == normalized)
+            if (_gui.Current.StalkerGammaServerUrl == normalized)
             {
                 return;
             }
-            _settings.Settings.StalkerGammaServerUrl = normalized;
+            _gui.Current.StalkerGammaServerUrl = normalized;
             OnPropertyChanged();
             HasUnsavedChanges = true;
         }
@@ -66,12 +67,16 @@ public partial class SettingsViewModel : ViewModelBase
 
     public SettingsViewModel(
         SettingsService settings,
+        GuiSettingsService gui,
+        Mo2ProfileService mo2Profiles,
         LogService log,
         AppUpdateService appUpdate,
         OperationRunner runner
     )
     {
         _settings = settings;
+        _gui = gui;
+        _mo2Profiles = mo2Profiles;
         _log = log;
         _appUpdate = appUpdate;
         Runner = runner;
@@ -203,7 +208,7 @@ public partial class SettingsViewModel : ViewModelBase
         SelectedProfile = previous is not null && Profiles.Contains(previous)
             ? previous
             : _settings.ActiveProfile ?? Profiles.FirstOrDefault();
-        StatusText = $"Settings file: {CliSettings.SettingsPath}";
+        StatusText = $"Settings file: {_settings.SettingsPath}";
         OnPropertyChanged(nameof(StalkerGammaServerUrl));
         UpdatePathWarning();
     }
@@ -228,12 +233,9 @@ public partial class SettingsViewModel : ViewModelBase
             PathWarning = "";
             return;
         }
-        var bad = new[] { ("Anomaly", p.Anomaly), ("GAMMA", p.Gamma), ("Cache", p.Cache) }
-            .Where(x => string.IsNullOrWhiteSpace(x.Item2) || !Path.IsPathRooted(x.Item2))
-            .Select(x => x.Item1)
-            .ToList();
+        var bad = p.InvalidPathFields();
         PathWarning = bad.Count > 0
-            ? $"⚠ {string.Join(", ", bad)} must be an absolute path (starting with /)."
+            ? $"{string.Join(", ", bad)} must be a full folder path, starting with /."
             : "";
     }
 
@@ -292,7 +294,7 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void OpenSettingsFolder()
     {
-        var (ok, message) = PathPicker.Reveal(CliSettings.AppDataPath);
+        var (ok, message) = PathPicker.Reveal(AppPaths.ConfigDir);
         if (!ok)
         {
             StatusText = message;
@@ -309,22 +311,7 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void NewProfile()
     {
-        // Absolute defaults: relative paths would resolve against the AppImage's launch
-        // directory, scattering a 40GB install wherever the app happened to start.
-        var gamesDir = Path.Join(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Games",
-            "GAMMA"
-        );
-        var profile = new CliProfile
-        {
-            ProfileName = UniqueName("Gamma"),
-            Active = Profiles.Count == 0,
-            Anomaly = Path.Join(gamesDir, "anomaly"),
-            Gamma = Path.Join(gamesDir, "gamma"),
-            Cache = Path.Join(gamesDir, "cache"),
-        };
-        _settings.Settings.Profiles.Add(profile);
+        var profile = _settings.CreateDefaultProfile(SettingsService.DefaultInstallRoot, makeActive: false);
         Profiles.Add(profile);
         profile.PropertyChanged += OnProfileEdited;
         _watched.Add(profile);
@@ -337,9 +324,22 @@ public partial class SettingsViewModel : ViewModelBase
     {
         // Bindings write directly into the CliProfile instances, so persisting the container
         // is enough.
-        await _settings.SaveAsync();
+        if (!await TrySaveAsync())
+        {
+            return;
+        }
+        try
+        {
+            await _gui.SaveAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            StatusText = $"Couldn't save: {e.Message}";
+            _log.Append(StatusText);
+            return;
+        }
         HasUnsavedChanges = false;
-        StatusText = $"Saved to {CliSettings.SettingsPath}";
+        StatusText = $"Saved to {_settings.SettingsPath}";
         _log.Append("Settings saved");
     }
 
@@ -350,21 +350,20 @@ public partial class SettingsViewModel : ViewModelBase
         {
             return;
         }
-        foreach (var p in _settings.Settings.Profiles)
-        {
-            p.Active = false;
-        }
+        _settings.SetActive(SelectedProfile);
         try
         {
-            await SelectedProfile.SetActiveAsync();
+            await _mo2Profiles.SetActiveProfileAsync(SelectedProfile, CancellationToken.None);
         }
         catch (Exception e)
         {
-            // SetActiveAsync touches the MO2 install when present; a missing GAMMA dir is fine here.
+            // This touches the MO2 install when present; a missing GAMMA folder is fine here.
             _log.Append($"Note: {e.Message}");
-            SelectedProfile.Active = true;
         }
-        await _settings.SaveAsync();
+        if (!await TrySaveAsync())
+        {
+            return;
+        }
         HasUnsavedChanges = false;
         StatusText = $"Active profile: {SelectedProfile.ProfileName}";
     }
@@ -389,25 +388,34 @@ public partial class SettingsViewModel : ViewModelBase
         SelectedProfile = null;
         if (_settings.ActiveProfile is null && _settings.Settings.Profiles.FirstOrDefault() is { } first)
         {
-            first.Active = true;
+            _settings.SetActive(first);
         }
-        await _settings.SaveAsync();
+        if (!await TrySaveAsync())
+        {
+            return;
+        }
         HasUnsavedChanges = false;
         Reload();
     }
 
-    private string UniqueName(string baseName)
+    private async Task<bool> TrySaveAsync()
     {
-        var name = baseName;
-        var i = 1;
-        while (Profiles.Any(p => p.ProfileName == name))
+        try
         {
-            name = $"{baseName}{i++}";
+            await _settings.SaveAsync();
+            return true;
         }
-        return name;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SettingsReadOnlyException)
+        {
+            StatusText = $"Couldn't save: {e.Message}";
+            _log.Append(StatusText);
+            return false;
+        }
     }
 
     private readonly SettingsService _settings;
+    private readonly GuiSettingsService _gui;
+    private readonly Mo2ProfileService _mo2Profiles;
     private readonly LogService _log;
     private readonly AppUpdateService _appUpdate;
     private readonly List<CliProfile> _watched = [];

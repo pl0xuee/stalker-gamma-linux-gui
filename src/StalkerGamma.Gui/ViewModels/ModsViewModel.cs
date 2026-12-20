@@ -92,7 +92,7 @@ public partial class ModsViewModel : ViewModelBase
                 return;
             }
             ProfileName = p.Mo2Profile;
-            var modListPath = ModListPath(p.Gamma, p.Mo2Profile);
+            var modListPath = new GammaLayout(p.Gamma).ModListPath(p.Mo2Profile);
             if (!File.Exists(modListPath))
             {
                 StatusText = $"modlist.txt not found ({modListPath}) — install GAMMA first.";
@@ -166,7 +166,7 @@ public partial class ModsViewModel : ViewModelBase
                 Name = m.Name,
                 Status = m.Enabled ? ModStatus.Enabled : ModStatus.Disabled,
             }).ToList();
-        var path = ModListPath(p.Gamma, p.Mo2Profile);
+        var path = new GammaLayout(p.Gamma).ModListPath(p.Mo2Profile);
         // Serialize writes: rapid checkbox toggling must not overlap writes to modlist.txt,
         // and IO failures must surface instead of vanishing as unobserved task exceptions.
         await _saveLock.WaitAsync();
@@ -286,9 +286,6 @@ public partial class ModsViewModel : ViewModelBase
         VisibleMods.Remove(mod);
         await SaveAsync();
     }
-
-    private static string ModListPath(string gamma, string mo2Profile) =>
-        Path.Join(gamma, "profiles", mo2Profile, "modlist.txt");
 
     private readonly SettingsService _settings;
     private readonly LogService _log;

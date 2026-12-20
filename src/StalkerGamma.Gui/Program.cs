@@ -28,10 +28,9 @@ sealed class Program
     {
         try
         {
-            var dir = System.IO.Path.Join(Models.CliSettings.AppDataPath, "logs");
-            System.IO.Directory.CreateDirectory(dir);
+            System.IO.Directory.CreateDirectory(Services.AppPaths.LogsDir);
             System.IO.File.AppendAllText(
-                System.IO.Path.Join(dir, "stalker-gamma-gui.log"),
+                Services.AppPaths.LogFilePath,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] UNHANDLED: {detail}\n"
             );
         }

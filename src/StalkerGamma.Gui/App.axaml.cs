@@ -47,7 +47,10 @@ public partial class App : Application
     private static ServiceProvider BuildServices() =>
         new ServiceCollection()
             .RegisterCoreGammaServices()
+            .AddGuiHttpClient()
+            .AddSingleton<GuiSettingsService>()
             .AddSingleton<SettingsService>()
+            .AddSingleton<Mo2ProfileService>()
             .AddSingleton<SetupUtilitiesService>()
             .AddSingleton<UtilitiesReadyService>()
             .AddSingleton<OperationRunner>()

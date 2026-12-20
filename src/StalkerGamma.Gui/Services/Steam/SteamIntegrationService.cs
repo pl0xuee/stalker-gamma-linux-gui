@@ -41,6 +41,9 @@ public class SteamIntegrationService(
     LogService log
 )
 {
+    /// <summary>Name of the Steam shortcut unless the player picks another.</summary>
+    public const string DefaultAppName = "STALKER GAMMA";
+
     public static readonly string[] StepNames =
     [
         "Shut down Steam",

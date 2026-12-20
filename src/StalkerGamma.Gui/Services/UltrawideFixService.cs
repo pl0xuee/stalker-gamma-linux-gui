@@ -32,7 +32,7 @@ public class UltrawideFixService(LogService log)
         string aspectRatio
     )
     {
-        var modListPath = Path.Join(gamma, "profiles", mo2Profile, "modlist.txt");
+        var modListPath = new GammaLayout(gamma).ModListPath(mo2Profile);
         if (!File.Exists(modListPath))
         {
             return new UltrawideFixResult(

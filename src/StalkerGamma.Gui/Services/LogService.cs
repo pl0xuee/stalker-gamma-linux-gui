@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using StalkerGamma.Gui.Models;
 
 namespace StalkerGamma.Gui.Services;
 
@@ -17,12 +16,14 @@ public class LogService
     public string? LogFilePath { get; }
 
     public LogService()
+        : this(AppPaths.LogFilePath) { }
+
+    internal LogService(string logFilePath)
     {
         try
         {
-            var logDir = Path.Join(CliSettings.AppDataPath, "logs");
-            Directory.CreateDirectory(logDir);
-            LogFilePath = Path.Join(logDir, "stalker-gamma-gui.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logFilePath)!);
+            LogFilePath = logFilePath;
         }
         catch
         {
@@ -34,6 +35,17 @@ public class LogService
     {
         var stamped = $"[{DateTime.Now:HH:mm:ss}] {line}";
         LineAdded?.Invoke(stamped);
+        WriteToFile(stamped);
+    }
+
+    /// <summary>
+    /// Writes to the log file only, not the in-app pane: for detail such as stack traces that
+    /// belongs in a bug report but would bury the pane.
+    /// </summary>
+    public void AppendFileOnly(string text) => WriteToFile($"[{DateTime.Now:HH:mm:ss}] {text}");
+
+    private void WriteToFile(string stamped)
+    {
         if (LogFilePath is null)
         {
             return;

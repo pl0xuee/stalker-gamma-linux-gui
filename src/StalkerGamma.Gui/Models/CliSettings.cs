@@ -5,12 +5,45 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using StalkerGamma.Gui.Services;
 
 namespace StalkerGamma.Gui.Models;
 
+/// <summary>How reading settings.json went.</summary>
+public enum SettingsLoadStatus
+{
+    /// <summary>Read and parsed.</summary>
+    Ok,
+
+    /// <summary>No file yet: first run.</summary>
+    Missing,
+
+    /// <summary>Not valid settings; a copy was kept and the app started with empty settings.</summary>
+    Corrupt,
+
+    /// <summary>Couldn't be read (usually owned by root); saving is disabled so it isn't clobbered.</summary>
+    Unreadable,
+}
+
+/// <param name="BackupPath">Where a corrupt file was copied to, when the copy worked.</param>
+public sealed record SettingsLoadResult(
+    CliSettings Settings,
+    SettingsLoadStatus Status,
+    string? BackupPath,
+    Exception? Error
+);
+
+/// <summary>Thrown by <see cref="CliSettings.SaveAsync()"/> when the file on disk couldn't be read.</summary>
+public sealed class SettingsReadOnlyException(string path)
+    : InvalidOperationException(
+        $"{path} couldn't be read when the app started, so it isn't saved over. Fix its permissions and restart the app."
+    );
+
 /// <summary>
 /// Vendored from stalker-gamma-cli/Models/CliSettings.cs — same JSON shape and path
-/// (~/.config/stalker-gamma/settings.json) so the CLI and GUI stay interchangeable.
+/// (~/.config/stalker-gamma/settings.json) so the CLI and GUI stay interchangeable. Keys this
+/// version doesn't know (written by a newer CLI) are kept in <see cref="ExtensionData"/> and
+/// written back unchanged.
 /// </summary>
 public class CliSettings
 {
@@ -20,70 +53,105 @@ public class CliSettings
     public List<CliProfile> Profiles { get; set; } = [];
 
     /// <summary>
-    /// GUI-only (the CLI takes this as a flag): base URL of a stalker-gamma-cli-server instance
-    /// used to get past ModDB's Cloudflare challenge. Unknown to older CLIs, which ignore it.
+    /// Legacy: older GUI builds stored the Cloudflare helper server here. Read once and moved to
+    /// gui-settings.json (see GuiSettingsService), after which it's null and no longer written.
     /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StalkerGammaServerUrl { get; set; }
 
-    public async Task<string?> SaveAsync()
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+    /// <summary>True when the file couldn't be read at startup; saving then throws.</summary>
+    [JsonIgnore]
+    public bool IsReadOnly { get; private set; }
+
+    public Task<string?> SaveAsync() => SaveAsync(AppPaths.SettingsPath);
+
+    public async Task<string?> SaveAsync(string path)
     {
-        if (!Directory.Exists(AppDataPath))
-        {
-            Directory.CreateDirectory(AppDataPath);
-        }
-        await Services.AtomicFile.WriteAllTextAsync(
-            SettingsPath,
-            JsonSerializer.Serialize(this, CliSettingsCtx.Default.CliSettings)
-        );
+        PrepareSave(path);
+        await AtomicFile.WriteAllTextAsync(path, Serialize(this));
         return ActiveProfile?.ProfileName;
     }
 
-    public static CliSettings Load()
+    /// <summary>Synchronous save, for startup code that runs before the UI exists.</summary>
+    public void Save(string path)
     {
-        if (!File.Exists(SettingsPath))
+        PrepareSave(path);
+        AtomicFile.WriteAllText(path, Serialize(this));
+    }
+
+    private void PrepareSave(string path)
+    {
+        if (IsReadOnly)
         {
-            return new CliSettings();
+            throw new SettingsReadOnlyException(path);
+        }
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+    }
+
+    public static string Serialize(CliSettings settings) =>
+        JsonSerializer.Serialize(settings, CliSettingsCtx.Default.CliSettings);
+
+    public static SettingsLoadResult Load() => Load(AppPaths.SettingsPath);
+
+    public static SettingsLoadResult Load(string path)
+    {
+        string text;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return new SettingsLoadResult(new CliSettings(), SettingsLoadStatus.Missing, null, null);
+            }
+            text = File.ReadAllText(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // e.g. root-owned after a `sudo` CLI run. Start empty in memory, and refuse to save
+            // so the user's real profiles aren't overwritten by an empty list.
+            return new SettingsLoadResult(
+                new CliSettings { IsReadOnly = true },
+                SettingsLoadStatus.Unreadable,
+                null,
+                e
+            );
         }
         try
         {
             var settings =
-                JsonSerializer.Deserialize(
-                    File.ReadAllText(SettingsPath),
-                    CliSettingsCtx.Default.CliSettings
-                ) ?? new CliSettings();
+                JsonSerializer.Deserialize(text, CliSettingsCtx.Default.CliSettings)
+                ?? throw new JsonException("The file contains null instead of settings.");
             // "Profiles": null (or null entries) would NRE in ActiveProfile.
             settings.Profiles ??= [];
             settings.Profiles.RemoveAll(p => p is null);
-            return settings;
+            foreach (var profile in settings.Profiles)
+            {
+                profile.DownloadThreads = CliProfile.ClampDownloadThreads(profile.DownloadThreads);
+            }
+            return new SettingsLoadResult(settings, SettingsLoadStatus.Ok, null, null);
         }
-        catch (JsonException)
+        catch (JsonException e)
         {
             // A corrupt settings.json must not brick the app; keep the broken file for
             // inspection and start fresh in memory (only persisted if the user saves).
+            var backup = $"{path}.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}";
             try
             {
-                File.Copy(SettingsPath, SettingsPath + ".corrupt", true);
+                File.Copy(path, backup, overwrite: true);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception copyError) when (copyError is IOException or UnauthorizedAccessException)
             {
-                // best effort
+                backup = null;
             }
-            return new CliSettings();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // e.g. root-owned after a `sudo` CLI run. Start fresh in memory rather than
-            // crash on launch; saving will surface the permission problem.
-            return new CliSettings();
+            return new SettingsLoadResult(new CliSettings(), SettingsLoadStatus.Corrupt, backup, e);
         }
     }
-
-    public static readonly string AppDataPath = Path.Join(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "stalker-gamma"
-    );
-
-    public static string SettingsPath => Path.Join(AppDataPath, "settings.json");
 }
 
 [JsonSerializable(typeof(CliSettings))]

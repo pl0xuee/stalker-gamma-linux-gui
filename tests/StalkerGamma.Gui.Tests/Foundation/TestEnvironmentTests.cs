@@ -1,14 +1,16 @@
-using StalkerGamma.Gui.Models;
+using StalkerGamma.Gui.Services;
 
 namespace StalkerGamma.Gui.Tests.Foundation;
 
 public class TestEnvironmentTests
 {
     [Fact]
-    public void AppDataPath_IsInsideTheIsolatedTestFolder()
+    public void AppPaths_AreInsideTheIsolatedTestFolder()
     {
-        Assert.StartsWith(TestEnvironment.Root, CliSettings.AppDataPath);
-        Assert.StartsWith(TestEnvironment.Root, CliSettings.SettingsPath);
+        Assert.Equal(TestEnvironment.AppDataDir, AppPaths.ConfigDir);
+        Assert.StartsWith(TestEnvironment.Root, AppPaths.SettingsPath);
+        Assert.StartsWith(TestEnvironment.Root, AppPaths.GuiSettingsPath);
+        Assert.StartsWith(TestEnvironment.Root, AppPaths.LogFilePath);
     }
 
     [Fact]

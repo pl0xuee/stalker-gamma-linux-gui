@@ -1,11 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using StalkerGamma.Gui.Utilities;
 
 namespace StalkerGamma.Gui.Models;
 
@@ -78,42 +77,68 @@ public partial class CliProfile : ObservableObject
     [ObservableProperty]
     public partial string PythonApiUrl { get; set; } = "http://localhost:8000";
 
-    public async Task SetActiveAsync()
+    public const int MinDownloadThreads = 1;
+    public const int MaxDownloadThreads = 20;
+
+    /// <summary>Keys written by a newer CLI, kept so saving from the GUI doesn't drop them.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+    public static int ClampDownloadThreads(int threads) =>
+        Math.Clamp(threads, MinDownloadThreads, MaxDownloadThreads);
+
+    public CliProfile Clone()
     {
-        Active = true;
-        var modOrganizerIniPath = Path.Join(Gamma, "ModOrganizer.ini");
-        if (File.Exists(modOrganizerIniPath))
-        {
-            var profilePath = ProfileUtility.ValidateProfileExists(Gamma);
-            var mo2ProfilePath = Path.Join(profilePath, Mo2Profile);
-            var mo2ProfileModListPath = Path.Join(mo2ProfilePath, "modlist.txt");
-            // Keyed on modlist.txt, not the folder, and the folder is only created once the
-            // download succeeded: an earlier offline attempt must not leave an empty profile
-            // that is never repaired.
-            if (!File.Exists(mo2ProfileModListPath))
-            {
-                // Dispose the client and bound the wait: an offline "Set active" click would
-                // otherwise leak the handler and block on the default 100s timeout.
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-                var modList = await http.GetStringAsync(ModListUrl);
-                Directory.CreateDirectory(mo2ProfilePath);
-                await File.WriteAllTextAsync(mo2ProfileModListPath, modList);
-            }
-            var profiles = new DirectoryInfo(profilePath)
-                .GetDirectories()
-                .Select(x => x.Name)
-                .ToList();
-            if (profiles.Contains(Mo2Profile))
-            {
-                var mo2Ini = await File.ReadAllTextAsync(modOrganizerIniPath);
-                var name = Mo2Profile;
-                mo2Ini = SelectedProfileRx()
-                    .Replace(mo2Ini, _ => $"selected_profile=@ByteArray({name})");
-                await Services.AtomicFile.WriteAllTextAsync(modOrganizerIniPath, mo2Ini);
-            }
-        }
+        var copy = new CliProfile();
+        copy.CopyFrom(this);
+        return copy;
     }
 
-    [GeneratedRegex(@"selected_profile=@ByteArray\((?<profile>.+)\)")]
-    private partial Regex SelectedProfileRx();
+    /// <summary>Copies every saved field, including keys this version doesn't know.</summary>
+    public void CopyFrom(CliProfile other)
+    {
+        Active = other.Active;
+        ProfileName = other.ProfileName;
+        Anomaly = other.Anomaly;
+        Gamma = other.Gamma;
+        Cache = other.Cache;
+        Mo2Profile = other.Mo2Profile;
+        DownloadThreads = other.DownloadThreads;
+        ModPackMakerUrl = other.ModPackMakerUrl;
+        ModListUrl = other.ModListUrl;
+        GammaSetupRepoUrl = other.GammaSetupRepoUrl;
+        GammaSetupRepoBranch = other.GammaSetupRepoBranch;
+        StalkerGammaRepoUrl = other.StalkerGammaRepoUrl;
+        StalkerGammaRepoBranch = other.StalkerGammaRepoBranch;
+        GammaLargeFilesRepoUrl = other.GammaLargeFilesRepoUrl;
+        GammaLargeFilesRepoBranch = other.GammaLargeFilesRepoBranch;
+        TeivazAnomalyGunslingerRepoUrl = other.TeivazAnomalyGunslingerRepoUrl;
+        TeivazAnomalyGunslingerRepoBranch = other.TeivazAnomalyGunslingerRepoBranch;
+        PythonApiUrl = other.PythonApiUrl;
+        ExtensionData = other.ExtensionData is null
+            ? null
+            : other.ExtensionData.ToDictionary(kv => kv.Key, kv => kv.Value.Clone());
+    }
+
+    /// <summary>
+    /// Labels ("Anomaly", "GAMMA", "Cache") of the folders that are empty or relative. Relative
+    /// paths resolve against the app's arbitrary launch folder, and a CLI-written settings.json
+    /// can still carry relative defaults like "gamma/anomaly".
+    /// </summary>
+    public IReadOnlyList<string> InvalidPathFields() =>
+        new[] { ("Anomaly", Anomaly), ("GAMMA", Gamma), ("Cache", Cache) }
+            .Where(x => string.IsNullOrWhiteSpace(x.Item2) || !Path.IsPathRooted(x.Item2))
+            .Select(x => x.Item1)
+            .ToList();
+
+    /// <summary>
+    /// Whether a name is safe to use as an MO2 profile folder: not empty, no path separators,
+    /// no "." or "..", and no control characters.
+    /// </summary>
+    public static bool IsValidMo2ProfileName(string? name) =>
+        !string.IsNullOrWhiteSpace(name)
+        && name != "."
+        && !name.Contains("..", StringComparison.Ordinal)
+        && name.IndexOfAny(['/', '\\']) < 0
+        && !name.Any(char.IsControl);
 }

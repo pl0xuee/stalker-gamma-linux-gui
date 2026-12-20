@@ -2,7 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -28,9 +28,10 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
     [ObservableProperty]
     public partial string NewProfileName { get; set; } = "";
 
-    public Mo2ProfilesViewModel(SettingsService settings, LogService log)
+    public Mo2ProfilesViewModel(SettingsService settings, Mo2ProfileService mo2Profiles, LogService log)
     {
         _settings = settings;
+        _mo2Profiles = mo2Profiles;
         _log = log;
     }
 
@@ -53,13 +54,14 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
             StatusText = "Type a name for the new profile.";
             return;
         }
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or "..")
+        if (!Models.CliProfile.IsValidMo2ProfileName(name))
         {
-            StatusText = "That name is not valid for a directory.";
+            StatusText = "That name can't be used for a folder. Leave out / \\ and \"..\".";
             return;
         }
-        var source = Path.Join(p.Gamma, "profiles", SelectedProfile);
-        var target = Path.Join(p.Gamma, "profiles", name);
+        var layout = new GammaLayout(p.Gamma);
+        var source = layout.ProfileDir(SelectedProfile);
+        var target = layout.ProfileDir(name);
         if (Directory.Exists(target))
         {
             StatusText = $"A profile named '{name}' already exists.";
@@ -100,16 +102,16 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         }
         try
         {
-            var profilesPath = ProfileUtility.ValidateProfileExists(p.Gamma);
-            foreach (var dir in new DirectoryInfo(profilesPath).GetDirectories())
+            ProfileUtility.ValidateProfileExists(p.Gamma);
+            foreach (var name in _mo2Profiles.ListProfiles(p.Gamma))
             {
-                Profiles.Add(dir.Name);
+                Profiles.Add(name);
             }
             if (previous is not null && Profiles.Contains(previous))
             {
                 SelectedProfile = previous;
             }
-            CurrentProfileText = GetSelectedMo2Profile(p.Gamma) is { } sel
+            CurrentProfileText = _mo2Profiles.GetSelectedProfile(p.Gamma) is { } sel
                 ? $"Selected in ModOrganizer.ini: {sel}"
                 : "ModOrganizer.ini not found or has no selected profile";
             StatusText = $"{Profiles.Count} profile(s)";
@@ -128,26 +130,9 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         {
             return;
         }
-        var iniPath = Path.Join(p.Gamma, "ModOrganizer.ini");
-        if (!File.Exists(iniPath))
-        {
-            StatusText = "ModOrganizer.ini not found";
-            return;
-        }
         try
         {
-            var ini = await File.ReadAllTextAsync(iniPath);
-            if (!SelectedProfileRx().IsMatch(ini))
-            {
-                StatusText = "ModOrganizer.ini has no selected_profile entry to change";
-                return;
-            }
-            // Evaluator, not a replacement string: a profile name containing '$' would
-            // otherwise be read as a regex substitution (e.g. "$1").
-            var chosen = SelectedProfile;
-            ini = SelectedProfileRx().Replace(ini, _ => $"selected_profile=@ByteArray({chosen})");
-            await Services.AtomicFile.WriteAllTextAsync(iniPath, ini);
-            _log.Append($"MO2 selected profile set to {SelectedProfile}");
+            await _mo2Profiles.SetSelectedProfileAsync(p.Gamma, SelectedProfile, CancellationToken.None);
         }
         catch (Exception e)
         {
@@ -168,7 +153,7 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         {
             return;
         }
-        var profilePath = Path.Join(p.Gamma, "profiles", SelectedProfile);
+        var profilePath = new GammaLayout(p.Gamma).ProfileDir(SelectedProfile);
         if (!Directory.Exists(profilePath))
         {
             return;
@@ -199,20 +184,7 @@ public partial class Mo2ProfilesViewModel : ViewModelBase
         Refresh();
     }
 
-    private static string? GetSelectedMo2Profile(string gamma)
-    {
-        var iniPath = Path.Join(gamma, "ModOrganizer.ini");
-        if (!File.Exists(iniPath))
-        {
-            return null;
-        }
-        var match = SelectedProfileRx().Match(File.ReadAllText(iniPath));
-        return match.Success ? match.Groups["profile"].Value : null;
-    }
-
-    [GeneratedRegex(@"selected_profile=@ByteArray\((?<profile>.+)\)")]
-    private static partial Regex SelectedProfileRx();
-
     private readonly SettingsService _settings;
+    private readonly Mo2ProfileService _mo2Profiles;
     private readonly LogService _log;
 }

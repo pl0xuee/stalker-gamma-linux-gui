@@ -217,14 +217,11 @@ public partial class InstallViewModel : ViewModelBase
     {
         // Relative paths resolve against the AppImage's arbitrary launch CWD — a CLI-written
         // settings.json still carries relative defaults like "gamma/anomaly".
-        foreach (var (label, path) in new[] { ("Anomaly", p.Anomaly), ("GAMMA", p.Gamma), ("Cache", p.Cache) })
+        if (p.InvalidPathFields() is { Count: > 0 } bad)
         {
-            if (!Path.IsPathRooted(path))
-            {
-                CheckResultText = $"{label} path '{path}' is relative — make it absolute in Settings.";
-                _log.Append(CheckResultText);
-                return false;
-            }
+            CheckResultText = $"{string.Join(", ", bad)} must be a full folder path, starting with /. Fix it in Settings.";
+            _log.Append(CheckResultText);
+            return false;
         }
         if (Offline && (string.IsNullOrWhiteSpace(ModPackMakerPath) || string.IsNullOrWhiteSpace(ModListPath)))
         {
@@ -244,7 +241,7 @@ public partial class InstallViewModel : ViewModelBase
         var p = _settings.ActiveProfile;
         if (p is null)
         {
-            p = CreateDefaultProfile();
+            p = _settings.CreateDefaultProfile(SettingsService.DefaultInstallRoot, makeActive: true);
             await _settings.SaveAsync();
             RefreshProfilePaths();
             _log.Append(
@@ -432,35 +429,6 @@ public partial class InstallViewModel : ViewModelBase
         _resume.Delete(gamma);
     }
 
-    private Models.CliProfile CreateDefaultProfile()
-    {
-        var gamesDir = Path.Join(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Games",
-            "GAMMA"
-        );
-        var name = "Gamma";
-        var i = 1;
-        while (_settings.Settings.Profiles.Any(x => x.ProfileName == name))
-        {
-            name = $"Gamma{i++}";
-        }
-        var profile = new Models.CliProfile
-        {
-            ProfileName = name,
-            Active = true,
-            Anomaly = Path.Join(gamesDir, "anomaly"),
-            Gamma = Path.Join(gamesDir, "gamma"),
-            Cache = Path.Join(gamesDir, "cache"),
-        };
-        foreach (var other in _settings.Settings.Profiles)
-        {
-            other.Active = false;
-        }
-        _settings.Settings.Profiles.Add(profile);
-        return profile;
-    }
-
     private async Task<(Services.Steam.SteamSetupContext? Ctx, string Problem)> BuildSteamContextAsync(
         Models.CliProfile p
     )
@@ -494,7 +462,7 @@ public partial class InstallViewModel : ViewModelBase
             new Services.Steam.SteamSetupContext(
                 steam,
                 tool,
-                "STALKER GAMMA",
+                Services.Steam.SteamIntegrationService.DefaultAppName,
                 Path.GetFullPath(Path.Join(p.Gamma, "ModOrganizer.exe")),
                 Services.Steam.SteamIntegrationService.BuildLaunchOptions([p.Anomaly, p.Gamma, p.Cache])
             ),

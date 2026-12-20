@@ -12,7 +12,7 @@ public static class ProfileUtility
             throw new DirectoryNotFoundException($"Directory {gamma} doesn't exist");
         }
 
-        var gammaProfilesPath = Path.Join(gamma, "profiles");
+        var gammaProfilesPath = new GammaLayout(gamma).ProfilesDir;
         if (!Directory.Exists(gammaProfilesPath))
         {
             throw new DirectoryNotFoundException($"Directory {gammaProfilesPath} doesn't exist");

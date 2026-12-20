@@ -14,20 +14,25 @@ namespace StalkerGamma.Gui.Services;
 /// </summary>
 public static class AtomicFile
 {
-    public static void WriteAllText(string path, string contents)
+    public static void WriteAllText(string path, string contents) =>
+        WriteAllText(path, contents, mode: null);
+
+    /// <param name="mode">Unix permissions the file ends up with (e.g. 0600 for secrets);
+    /// null keeps an existing file's mode.</param>
+    public static void WriteAllText(string path, string contents, UnixFileMode? mode)
     {
         var target = ResolveTarget(path);
         var tmp = TempPathFor(target);
         try
         {
-            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var fs = OpenTemp(tmp, mode))
             using (var writer = new StreamWriter(fs))
             {
                 writer.Write(contents);
                 writer.Flush();
                 fs.Flush(flushToDisk: true);
             }
-            Commit(tmp, target);
+            Commit(tmp, target, mode);
         }
         catch
         {
@@ -42,12 +47,12 @@ public static class AtomicFile
         var tmp = TempPathFor(target);
         try
         {
-            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var fs = OpenTemp(tmp, null))
             {
                 fs.Write(bytes);
                 fs.Flush(flushToDisk: true);
             }
-            Commit(tmp, target);
+            Commit(tmp, target, null);
         }
         catch
         {
@@ -56,9 +61,18 @@ public static class AtomicFile
         }
     }
 
+    public static Task WriteAllTextAsync(
+        string path,
+        string contents,
+        CancellationToken ct = default
+    ) => WriteAllTextAsync(path, contents, null, ct);
+
+    /// <param name="mode">Unix permissions the file ends up with (e.g. 0600 for secrets);
+    /// null keeps an existing file's mode.</param>
     public static async Task WriteAllTextAsync(
         string path,
         string contents,
+        UnixFileMode? mode,
         CancellationToken ct = default
     )
     {
@@ -66,14 +80,14 @@ public static class AtomicFile
         var tmp = TempPathFor(target);
         try
         {
-            await using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await using (var fs = OpenTemp(tmp, mode))
             await using (var writer = new StreamWriter(fs))
             {
                 await writer.WriteAsync(contents.AsMemory(), ct);
                 await writer.FlushAsync(ct);
                 fs.Flush(flushToDisk: true);
             }
-            Commit(tmp, target);
+            Commit(tmp, target, mode);
         }
         catch
         {
@@ -110,10 +124,31 @@ public static class AtomicFile
             $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp"
         );
 
-    private static void Commit(string tmp, string target)
+    private static FileStream OpenTemp(string tmp, UnixFileMode? mode)
     {
-        // Keep the original permissions (the temp file gets the umask default).
-        if (!OperatingSystem.IsWindows() && File.Exists(target))
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+        };
+        if (mode is { } wanted && !OperatingSystem.IsWindows())
+        {
+            // Created private from the start, so the contents are never readable by others.
+            options.UnixCreateMode = wanted;
+        }
+        return new FileStream(tmp, options);
+    }
+
+    private static void Commit(string tmp, string target, UnixFileMode? mode)
+    {
+        if (mode is { } wanted && !OperatingSystem.IsWindows())
+        {
+            // Set before the rename so the file is never visible with looser permissions.
+            File.SetUnixFileMode(tmp, wanted);
+        }
+        // Otherwise keep the original permissions (the temp file gets the umask default).
+        else if (!OperatingSystem.IsWindows() && File.Exists(target))
         {
             try
             {
