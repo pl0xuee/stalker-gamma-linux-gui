@@ -80,4 +80,19 @@ public class ToolsViewModelTests
         Assert.Equal([false, false, true, false], rows.Select(r => r.CanFix));
         Assert.Equal("ModOrganizer.exe in the GAMMA folder is missing.", rows[3].Detail);
     }
+
+    [Fact]
+    public void UsageChip_ColoursOnlyTheFreeSpaceTile_AtTheSharedThreshold()
+    {
+        var size = new UsageChip("GAMMA", "26.8 KB");
+        var plenty = new UsageChip("Free", "40 GB", DiskInfoService.LowFreeSpaceBytes);
+        var low = new UsageChip("Free", "7.3 GB", DiskInfoService.LowFreeSpaceBytes - 1);
+
+        Assert.False(size.IsFreeOk);
+        Assert.False(size.IsFreeLow);
+        Assert.True(plenty.IsFreeOk);
+        Assert.False(plenty.IsFreeLow);
+        Assert.False(low.IsFreeOk);
+        Assert.True(low.IsFreeLow);
+    }
 }

@@ -25,7 +25,8 @@
                             <StackPanel Spacing="2">
                                 <TextBlock Classes="caption muted" Text="{Binding Label}"/>
                                 <TextBlock Classes="mono" FontSize="{StaticResource FontSize.Large}"
-                                           Classes.success="{Binding IsFree}" Text="{Binding Value}"/>
+                                           Classes.success="{Binding IsFreeOk}" Classes.danger="{Binding IsFreeLow}"
+                                           Text="{Binding Value}"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

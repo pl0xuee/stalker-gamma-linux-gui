@@ -43,7 +43,7 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
-        <c:PageHeader Eyebrow="STEAM" Title="Steam &amp; Proton"
+        <c:PageHeader Eyebrow="INTEGRATION" Title="Steam &amp; Proton"
                       Description="Adds GAMMA to your Steam library so you can press Play there. Uses Proton and restarts Steam once while it works.">
             <c:PageHeader.Actions>
                 <Button Command="{Binding CheckCommand}" IsVisible="{Binding HasProfile}" IsEnabled="{Binding CanEdit}"
@@ -408,7 +408,7 @@
                             <StackPanel Spacing="6">
                                 <TextBlock Classes="caption muted" Text="Name in Steam"/>
                                 <TextBox Text="{Binding AppName}" IsEnabled="{Binding CanEdit}"
-                                         MaxWidth="360" HorizontalAlignment="Stretch" MaxLength="128"/>
+                                         Width="360" HorizontalAlignment="Left" MaxLength="128"/>
                             </StackPanel>
 
                             <StackPanel Spacing="8">

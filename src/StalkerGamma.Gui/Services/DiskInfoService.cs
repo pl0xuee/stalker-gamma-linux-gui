@@ -95,6 +95,12 @@ public sealed class DiskInfoService
     /// <summary>"38.6 GB": binary units, one decimal from KB up.</summary>
     public static string FormatBytes(long bytes) => ProgressText.Bytes(bytes);
 
+    /// <summary>
+    /// Below this, free space shows as a problem on every page: updates and Proton's shader cache
+    /// need room to grow.
+    /// </summary>
+    public const long LowFreeSpaceBytes = 20L * 1024 * 1024 * 1024;
+
     /// <summary>The entry of /proc/self/mountinfo <paramref name="text"/> with the longest mount point containing <paramref name="path"/>.</summary>
     internal static MountInfo? FindMount(string text, string path)
     {

@@ -91,7 +91,6 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
 {
     public const int CrashPreviewLines = 6;
     public static readonly TimeSpan CrashShownFor = TimeSpan.FromDays(14);
-    public const long LowFreeSpaceBytes = 20L * 1024 * 1024 * 1024;
     public const string Calculating = "calculating…";
 
     // Steam can take a while to bring up Proton, and Mod Organizer opens before the game.
@@ -589,7 +588,7 @@ public sealed partial class HomeViewModel : ViewModelBase, IPageViewModel
         }
         var free = _disk.GetFreeBytes(paths.Gamma);
         FreeSpace = free is { } bytes ? DiskInfoService.FormatBytes(bytes) : "unknown";
-        FreeSpaceLow = free < LowFreeSpaceBytes;
+        FreeSpaceLow = free < DiskInfoService.LowFreeSpaceBytes;
 
         AnomalySize = GammaSize = CacheSize = Calculating;
         try

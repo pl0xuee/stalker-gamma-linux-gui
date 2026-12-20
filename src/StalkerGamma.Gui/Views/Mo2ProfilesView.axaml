@@ -125,7 +125,7 @@
                     <Button Classes="accent" Command="{Binding GoToInstallCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PathIcon Data="{StaticResource Icon.Download}" />
-                            <TextBlock Text="Go to Install" />
+                            <TextBlock Text="Install GAMMA" />
                         </StackPanel>
                     </Button>
                 </c:EmptyState.Action>

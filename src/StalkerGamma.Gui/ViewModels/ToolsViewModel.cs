@@ -1245,7 +1245,13 @@ public sealed partial class BackupToolsViewModel : ToolSectionViewModel
 }
 
 /// <summary>A size shown at the top of the DISK SPACE card.</summary>
-public sealed record UsageChip(string Label, string Value, bool IsFree = false);
+/// <param name="FreeBytes">Set on free-space tiles, which turn green or red.</param>
+public sealed record UsageChip(string Label, string Value, long? FreeBytes = null)
+{
+    public bool IsFreeOk => FreeBytes >= DiskInfoService.LowFreeSpaceBytes;
+
+    public bool IsFreeLow => FreeBytes < DiskInfoService.LowFreeSpaceBytes;
+}
 
 /// <summary>An outdated archive in the list on the page.</summary>
 public sealed record OutdatedRow(OutdatedArchive Archive)
@@ -1362,7 +1368,7 @@ public sealed partial class DiskToolsViewModel : ToolSectionViewModel
                 continue;
             }
             var label = mounts.Count == 1 ? "Free" : $"Free on {ToolsContext.Display(mount.Key)}";
-            chips.Add(new UsageChip(label, DiskInfoService.FormatBytes(free), IsFree: true));
+            chips.Add(new UsageChip(label, DiskInfoService.FormatBytes(free), free));
         }
         return chips;
     }

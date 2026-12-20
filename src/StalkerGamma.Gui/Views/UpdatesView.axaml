@@ -23,7 +23,7 @@
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
         <Grid RowDefinitions="Auto,Auto,Auto,*" MinHeight="520"
               Height="{Binding #Scroller.Bounds.Height}">
-            <c:PageHeader Eyebrow="MAINTENANCE" Title="Updates"
+            <c:PageHeader Eyebrow="SYNC" Title="Updates"
                           Description="See what changed in GAMMA and apply it without reinstalling.">
                 <c:PageHeader.Meta>
                     <WrapPanel IsVisible="{Binding ShowCounts}">
