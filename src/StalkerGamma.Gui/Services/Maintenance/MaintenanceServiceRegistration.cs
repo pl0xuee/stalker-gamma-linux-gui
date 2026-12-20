@@ -10,5 +10,7 @@ public static class MaintenanceServiceRegistration
         services
             .AddSingleton<AnomalyService>()
             .AddSingleton<IBackupService, BackupService>()
+            .AddSingleton<GammaHealthService>()
+            .AddSingleton<CachePruneService>()
             .AddSingleton<ToolsViewModel>();
 }

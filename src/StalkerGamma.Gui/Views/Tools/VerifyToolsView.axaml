@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StalkerGamma.Gui.ViewModels"
+             xmlns:c="using:StalkerGamma.Gui.Controls"
+             xmlns:t="using:StalkerGamma.Gui.Views.Tools"
+             x:Class="StalkerGamma.Gui.Views.Tools.VerifyToolsView"
+             x:DataType="vm:VerifyToolsViewModel">
+    <Border Classes="card">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="eyebrow" Text="VERIFY"/>
+                <TextBlock Classes="title" Text="Check your install"/>
+            </StackPanel>
+
+            <!-- Anomaly -->
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="Anomaly files"/>
+                        <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                   Text="Compares every Anomaly file with its checksum. Files GAMMA changes on purpose don't count as damage."/>
+                    </StackPanel>
+                    <Button Grid.Column="1" VerticalAlignment="Center"
+                            Command="{Binding VerifyAnomalyCommand}"
+                            ToolTip.Tip="{Binding ReadingBlock}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Search}"/>
+                            <TextBlock Text="Verify Anomaly"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <c:Callout Severity="{Binding AnomalyResult.Severity, FallbackValue=Info}"
+                           Title="{Binding AnomalyResult.Title}"
+                           Message="{Binding AnomalyResult.Message}"
+                           IsVisible="{Binding AnomalyResult, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <c:Callout.Actions>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="ghost" Content="Show details"
+                                    Command="{Binding Context.ShowDetailsCommand}"
+                                    IsVisible="{Binding AnomalyResult.HasDetails, FallbackValue=False}"/>
+                            <Button Content="Reinstall Anomaly"
+                                    Command="{Binding ReinstallAnomalyCommand}"
+                                    IsVisible="{Binding CanReinstallAnomaly}"
+                                    ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True"/>
+                        </StackPanel>
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <Expander Classes="flat" Header="{Binding AnomalyFailuresHeader}"
+                          IsVisible="{Binding AnomalyFailuresHeader, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <StackPanel Spacing="8">
+                        <ScrollViewer MaxHeight="280" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding AnomalyFailures}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ToolFileRow">
+                                        <Border Classes="row" Padding="0,0,12,0">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Classes="mono" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/>
+                                                <Border Grid.Column="1" Classes="pill" Margin="12,0,0,0"
+                                                        Classes.danger="{Binding !IsWarning}"
+                                                        Classes.amber="{Binding IsWarning}">
+                                                    <TextBlock Text="{Binding Status}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Classes="caption muted" Text="{Binding AnomalyFailuresMore}"
+                                   IsVisible="{Binding AnomalyFailuresMore, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+
+            <Border Classes="divider"/>
+
+            <!-- GAMMA -->
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="GAMMA"/>
+                        <TextBlock Classes="small muted" TextWrapping="Wrap"
+                                   Text="Checks that every enabled mod is installed, the download cache isn't damaged and Mod Organizer points at Anomaly."/>
+                    </StackPanel>
+                    <Button Grid.Column="1" VerticalAlignment="Center"
+                            Command="{Binding VerifyGammaCommand}"
+                            ToolTip.Tip="{Binding ReadingBlock}" ToolTip.ShowOnDisabled="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource Icon.Shield}"/>
+                            <TextBlock Text="Verify GAMMA"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <c:Callout Severity="{Binding GammaResult.Severity, FallbackValue=Info}"
+                           Title="{Binding GammaResult.Title}"
+                           Message="{Binding GammaResult.Message}"
+                           IsVisible="{Binding GammaResult, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <c:Callout.Actions>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="ghost" Content="Show details"
+                                    Command="{Binding Context.ShowDetailsCommand}"
+                                    IsVisible="{Binding GammaResult.HasDetails, FallbackValue=False}"/>
+                            <Button Content="Repair"
+                                    Command="{Binding RepairCommand}"
+                                    IsVisible="{Binding CanRepair}"
+                                    ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True"/>
+                        </StackPanel>
+                    </c:Callout.Actions>
+                </c:Callout>
+
+                <ItemsControl ItemsSource="{Binding HealthRows}" IsVisible="{Binding HasHealthRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HealthRow">
+                            <Border Classes="row" Padding="0,10,12,10">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <c:StatusIcon State="{Binding State}" VerticalAlignment="Top" Margin="4,2,12,0"/>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Classes="strong" Text="{Binding Title}"/>
+                                        <TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding Detail}"/>
+                                        <ScrollViewer MaxHeight="132" Margin="0,6,0,0" IsVisible="{Binding HasItems}"
+                                                      HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <TextBlock Classes="mono" Margin="0,2" TextTrimming="CharacterEllipsis"
+                                                                   Text="{Binding}" ToolTip.Tip="{Binding}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Classes="small" Margin="16,0,0,0" VerticalAlignment="Center"
+                                            Content="Fix" IsVisible="{Binding CanFix}"
+                                            Command="{Binding $parent[t:VerifyToolsView].((vm:VerifyToolsViewModel)DataContext).FixGamePathCommand}"
+                                            ToolTip.Tip="{Binding $parent[t:VerifyToolsView].((vm:VerifyToolsViewModel)DataContext).ChangingBlock}"
+                                            ToolTip.ShowOnDisabled="True"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
