@@ -206,7 +206,7 @@
                                     </Button>
                                 </Grid>
                                 <StackPanel Spacing="4" Margin="0,-8,0,0">
-                                    <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding RestartNeeded}"
+                                    <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding ShowRestartConfirm}"
                                               IsEnabled="{Binding CanEdit}">
                                         <TextBlock Classes="caption" TextWrapping="Wrap"
                                                    Text="Close Steam and open it again while this runs"/>

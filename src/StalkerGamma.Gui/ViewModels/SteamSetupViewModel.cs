@@ -377,6 +377,10 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     [ObservableProperty]
     public partial bool RestartNeeded { get; private set; } = true;
 
+    /// <summary>A restart is needed and this app is allowed to do it.</summary>
+    [ObservableProperty]
+    public partial bool ShowRestartConfirm { get; private set; }
+
     [ObservableProperty]
     public partial bool ConfirmRestart { get; set; }
 
@@ -1154,6 +1158,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         var ptReady = pf?.Protontricks is { Ready: true };
 
         RestartNeeded = ComputeRestartNeeded();
+        ShowRestartConfirm = RestartNeeded && canRestart;
         ShowActions = HasChecked && !IsManual && pf?.Discovery.Root is not null;
         SetupButtonText = InSteam ? "Update Steam setup" : "Add to Steam";
         CanEdit = !busy;
