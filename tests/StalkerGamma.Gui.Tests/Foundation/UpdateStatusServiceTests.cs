@@ -73,4 +73,41 @@ public sealed class UpdateStatusServiceTests : IDisposable
         Assert.Equal(UpdateCheckOutcome.UpToDate, status.LastOutcome);
         Assert.Equal(1, changes);
     }
+
+    [Fact]
+    public async Task FoundAppUpdate_IsKeptAcrossRestarts()
+    {
+        var gui = Gui();
+        var status = new UpdateStatusService(gui, _log, _time);
+
+        status.ReportAppChecked(new AppUpdateInfo("999.0.0", "https://example.invalid/release"));
+        await gui.SaveAsync();
+
+        var restarted = new UpdateStatusService(Gui(), _log, _time);
+        Assert.Equal(new AppUpdateInfo("999.0.0", "https://example.invalid/release"), restarted.AppUpdate);
+    }
+
+    [Fact]
+    public async Task AppUpdate_IsForgottenOnceUpToDate()
+    {
+        var gui = Gui();
+        var status = new UpdateStatusService(gui, _log, _time);
+        status.ReportAppChecked(new AppUpdateInfo("999.0.0", "https://example.invalid/release"));
+
+        status.ReportAppChecked(null);
+        await gui.SaveAsync();
+
+        Assert.Null(new UpdateStatusService(Gui(), _log, _time).AppUpdate);
+    }
+
+    [Fact]
+    public async Task SavedAppUpdate_ThisBuildAlreadyHas_IsNotShown()
+    {
+        var gui = Gui();
+        gui.Current.AvailableAppVersion = "0.0.1";
+        gui.Current.AvailableAppReleaseUrl = "https://example.invalid/old";
+        await gui.SaveAsync();
+
+        Assert.Null(new UpdateStatusService(Gui(), _log, _time).AppUpdate);
+    }
 }

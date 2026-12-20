@@ -29,6 +29,11 @@ public sealed class GuiSettings
 
     public DateTimeOffset? LastAppCheckUtc { get; set; }
 
+    /// <summary>The newer app release the last check found; null when it found none.</summary>
+    public string? AvailableAppVersion { get; set; }
+
+    public string? AvailableAppReleaseUrl { get; set; }
+
     /// <summary>App release the user chose to skip; no banner for it again.</summary>
     public string? DismissedAppVersion { get; set; }
 

@@ -37,6 +37,14 @@ public sealed partial class UpdateStatusService : ObservableObject
         LastOutcome = saved.LastGammaCheckUtc is null ? UpdateCheckOutcome.Never
             : PendingCount > 0 ? UpdateCheckOutcome.UpdatesAvailable
             : UpdateCheckOutcome.UpToDate;
+        // Until the next app check, which can be a day away, keep showing what the last one found.
+        if (
+            saved is { AvailableAppVersion: { } version, AvailableAppReleaseUrl: { } url }
+            && AppUpdateService.IsNewer(version, AppUpdateService.CurrentVersion)
+        )
+        {
+            AppUpdate = new AppUpdateInfo(version, url);
+        }
     }
 
     /// <summary>When GAMMA was last checked for updates.</summary>
@@ -114,6 +122,8 @@ public sealed partial class UpdateStatusService : ObservableObject
         saved.LastGammaCheckUtc = LastCheckedUtc;
         saved.LastGammaPendingCount = LastCheckedUtc is null ? null : PendingCount;
         saved.LastAppCheckUtc = LastAppCheckUtc;
+        saved.AvailableAppVersion = AppUpdate?.Version;
+        saved.AvailableAppReleaseUrl = AppUpdate?.ReleaseUrl;
         Changed?.Invoke();
         _ = SaveAsync();
     }

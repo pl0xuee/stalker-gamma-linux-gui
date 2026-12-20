@@ -67,6 +67,12 @@ public sealed partial class UpdateCheckCoordinator(
             return OperationOutcome.Cancelled;
         }
         IsChecking = false;
+        // A background check fails silently: the runner wrote it to the log file, what the last
+        // check found stays on show, and the hourly poll tries again.
+        if (quiet && result.Outcome == OperationOutcome.Failed)
+        {
+            return result.Outcome;
+        }
         WasCancelled = false;
         switch (result.Outcome)
         {
@@ -77,7 +83,9 @@ public sealed partial class UpdateCheckCoordinator(
                 break;
             case OperationOutcome.Failed:
                 Result = null;
-                Failure = result.Friendly ?? FailureAdvisor.Describe(result.Error ?? new InvalidOperationException("The check failed."));
+                Failure = DescribeFailure(
+                    result.Friendly ?? FailureAdvisor.Describe(result.Error ?? new InvalidOperationException("The check failed."))
+                );
                 status.ReportGammaCheckFailed($"{Failure.Title}. {Failure.Message}");
                 break;
             case OperationOutcome.Cancelled when !quiet:
@@ -97,6 +105,27 @@ public sealed partial class UpdateCheckCoordinator(
         WasCancelled = false;
         status.ReportUpdatesApplied();
     }
+
+    /// <summary>
+    /// <see cref="FailureAdvisor"/> words its advice for an install or update run ("a download was
+    /// interrupted… press Resume"). A check downloads nothing and has nothing to resume.
+    /// </summary>
+    internal static UserFacingError DescribeFailure(UserFacingError e) =>
+        e.Kind switch
+        {
+            FailureKind.Network or FailureKind.Dns => e with
+            {
+                Title = "GAMMA's update servers couldn't be reached",
+                Message = "Check your connection, then try again.",
+                CanResume = false,
+            },
+            FailureKind.Cloudflare => e with
+            {
+                Message = "ModDB wants to confirm a real browser is asking. Add a browser session in Settings > Network, then try again.",
+                CanResume = false,
+            },
+            _ => e with { Message = e.Message.Replace(" press Resume", " try again", StringComparison.Ordinal), CanResume = false },
+        };
 
     public const string CancelledMessage = "The check was cancelled before it finished.";
 
