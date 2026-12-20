@@ -129,21 +129,21 @@
                                 <StackPanel Grid.Column="1" Spacing="4">
                                     <TextBlock Classes="mono" Text="{Binding TargetText}" TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding TargetFull}"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="6"
-                                                IsVisible="{Binding TargetWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}"/>
-                                        <TextBlock Classes="caption amber" Text="{Binding TargetWarning}" TextWrapping="Wrap"/>
-                                    </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*"
+                                          IsVisible="{Binding TargetWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top" Margin="0,2,6,0"/>
+                                        <TextBlock Grid.Column="1" Classes="caption amber" Text="{Binding TargetWarning}" TextWrapping="Wrap"/>
+                                    </Grid>
                                 </StackPanel>
 
                                 <TextBlock Grid.Row="1" Classes="label" Text="Proton"/>
                                 <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                                     <TextBlock Classes="small" Text="{Binding MappedToolText}"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="6"
-                                                IsVisible="{Binding ToolWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}"/>
-                                        <TextBlock Classes="caption amber" Text="{Binding ToolWarning}" TextWrapping="Wrap"/>
-                                    </StackPanel>
+                                    <Grid ColumnDefinitions="Auto,*"
+                                          IsVisible="{Binding ToolWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top" Margin="0,2,6,0"/>
+                                        <TextBlock Grid.Column="1" Classes="caption amber" Text="{Binding ToolWarning}" TextWrapping="Wrap"/>
+                                    </Grid>
                                 </StackPanel>
 
                                 <TextBlock Grid.Row="2" Classes="label" Text="Proton prefix"/>
@@ -177,11 +177,6 @@
                                                    Text="quartz and dx8vb, for a few mods' videos and old scripts. quartz downloads about 1.4 GB once."/>
                                     </StackPanel>
                                 </CheckBox>
-                                <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding RestartNeeded}"
-                                          IsEnabled="{Binding CanEdit}">
-                                    <TextBlock Classes="small" TextWrapping="Wrap"
-                                               Text="Close Steam and open it again while this runs"/>
-                                </CheckBox>
 
                                 <Grid ColumnDefinitions="*,Auto">
                                     <WrapPanel>
@@ -210,8 +205,15 @@
                                         </StackPanel>
                                     </Button>
                                 </Grid>
-                                <TextBlock Classes="caption muted" Text="{Binding ActionHint}" Margin="0,-8,0,0"
-                                           IsVisible="{Binding ActionHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                <StackPanel Spacing="4" Margin="0,-8,0,0">
+                                    <CheckBox IsChecked="{Binding ConfirmRestart}" IsVisible="{Binding RestartNeeded}"
+                                              IsEnabled="{Binding CanEdit}">
+                                        <TextBlock Classes="caption" TextWrapping="Wrap"
+                                                   Text="Close Steam and open it again while this runs"/>
+                                    </CheckBox>
+                                    <TextBlock Classes="caption muted" Text="{Binding ActionHint}" TextWrapping="Wrap"
+                                               IsVisible="{Binding ActionHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                </StackPanel>
 
                                 <Border IsVisible="{Binding IsConfirmingRemove}" Padding="16"
                                         Background="{StaticResource Brush.DangerTint}" BorderBrush="{StaticResource Brush.DangerEdge}"
@@ -322,12 +324,12 @@
                                                Text="Press Play once so Proton makes its prefix, close Mod Organizer, then run this in a terminal. It takes a while."/>
                                     <st:CopyField Value="{Binding ManualProtontricks}"
                                                   IsVisible="{Binding ManualProtontricks, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="6"
-                                                IsVisible="{Binding ManualProtontricks, Converter={x:Static StringConverters.IsNullOrEmpty}}">
-                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Info}"/>
-                                        <TextBlock Classes="caption amber" TextWrapping="Wrap"
+                                    <Grid ColumnDefinitions="Auto,*"
+                                          IsVisible="{Binding ManualProtontricks, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+                                        <PathIcon Classes="small amber" Data="{StaticResource Icon.Info}" VerticalAlignment="Top" Margin="0,2,6,0"/>
+                                        <TextBlock Grid.Column="1" Classes="caption amber" TextWrapping="Wrap"
                                                    Text="Add the shortcut first, then press Check again to get the command."/>
-                                    </StackPanel>
+                                    </Grid>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -358,7 +360,7 @@
                                 <st:RequirementRowView.Accessory>
                                     <ComboBox ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
                                               PlaceholderText="No Proton found" IsEnabled="{Binding CanPickTool}"
-                                              Width="240">
+                                              IsVisible="{Binding HasSteamFolder}" Width="240">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="steam:CompatTool">
                                                 <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
@@ -367,7 +369,7 @@
                                     </ComboBox>
                                 </st:RequirementRowView.Accessory>
                                 <st:RequirementRowView.Footer>
-                                    <Panel>
+                                    <Panel IsVisible="{Binding HasSteamFolder}">
                                         <Button Classes="small" IsVisible="{Binding !IsDownloadingGe}"
                                                 Command="{Binding DownloadGeCommand}" IsEnabled="{Binding CanDownloadGe}"
                                                 ToolTip.Tip="A community build of Proton with extra fixes. About 500 MB, unpacked into Steam's compatibility tools folder.">
@@ -466,15 +468,15 @@
 
                             <StackPanel Spacing="8">
                                 <st:CopyField Label="Launch options Steam gets" Value="{Binding LaunchLineText}"/>
-                                <StackPanel Orientation="Horizontal" Spacing="6"
-                                            IsVisible="{Binding LaunchNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                    <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top"/>
-                                    <TextBlock Classes="caption amber" Text="{Binding LaunchNote}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <PathIcon Classes="small muted" Data="{StaticResource Icon.Info}"/>
-                                    <TextBlock Classes="caption muted" Text="{Binding LaunchCaption}" TextWrapping="Wrap"/>
-                                </StackPanel>
+                                <Grid ColumnDefinitions="Auto,*"
+                                      IsVisible="{Binding LaunchNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <PathIcon Classes="small amber" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top" Margin="0,2,6,0"/>
+                                    <TextBlock Grid.Column="1" Classes="caption amber" Text="{Binding LaunchNote}" TextWrapping="Wrap"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <PathIcon Classes="small muted" Data="{StaticResource Icon.Info}" VerticalAlignment="Top" Margin="0,2,6,0"/>
+                                    <TextBlock Grid.Column="1" Classes="caption muted" Text="{Binding LaunchCaption}" TextWrapping="Wrap"/>
+                                </Grid>
                             </StackPanel>
                         </StackPanel>
                     </Border>

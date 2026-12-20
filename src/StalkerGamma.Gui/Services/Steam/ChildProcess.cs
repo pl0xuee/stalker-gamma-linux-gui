@@ -70,8 +70,10 @@ public static class ChildProcess
         }
         catch (TimeoutException)
         {
+            // A wine daemon still holds the pipes. Pump swallows its own errors, so a read that
+            // ignores the cancellation can be left behind without an unobserved exception.
             await readCts.CancelAsync();
-            await pumps;
+            await Task.WhenAny(pumps, Task.Delay(DrainTimeout, CancellationToken.None));
         }
 
         ct.ThrowIfCancellationRequested();

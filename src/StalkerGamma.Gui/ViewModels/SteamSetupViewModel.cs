@@ -209,6 +209,10 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
     [ObservableProperty]
     public partial bool HasTools { get; private set; }
 
+    /// <summary>A Steam folder was found, so Proton can be picked or downloaded into it.</summary>
+    [ObservableProperty]
+    public partial bool HasSteamFolder { get; private set; }
+
     [ObservableProperty]
     public partial bool CanPickTool { get; private set; }
 
@@ -732,8 +736,9 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             {
                 return;
             }
-            Apply(profile, inspection);
+            // Before Apply: the actions only show once the page counts as checked.
             HasChecked = true;
+            Apply(profile, inspection);
             if (inspection.Preflight is { Steam: { } steam, Shortcut: { } shortcut, PrefixExists: true })
             {
                 var size = await PrefixSizeAsync(steam, shortcut.UnsignedAppId);
@@ -834,6 +839,7 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
                 ?? Tools.FirstOrDefault(t => t.InternalName == pf.MappedTool)
                 ?? Tools.FirstOrDefault();
             HasTools = Tools.Count > 0;
+            HasSteamFolder = (pf.Discovery.Root ?? inspection.ManualRoot) is not null;
         }
         finally
         {
@@ -952,11 +958,19 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
             return;
         }
         var protontricksUser = IsManual ? Users.FirstOrDefault()?.Id3 : pf.Discovery.DefaultUserId;
+        var nextSignIn = IsManual ? Users.FirstOrDefault(u => u.MostRecent) : pf.Discovery.User(pf.Discovery.MostRecentUserId);
         if (Users.Count > 1 && user.Id3 != protontricksUser)
         {
             AccountRow.Set(
                 StatusState.Warning,
                 $"protontricks only sees the account that signed in last. Sign in to Steam as {user.DisplayName} once before setup."
+            );
+        }
+        else if (nextSignIn is not null && nextSignIn.Id3 != user.Id3)
+        {
+            AccountRow.Set(
+                StatusState.Warning,
+                $"Signed in last, but Steam signs in as {nextSignIn.DisplayName} next. If you play on {nextSignIn.DisplayName}, pick that account and sign in as it once before setup."
             );
         }
         else
