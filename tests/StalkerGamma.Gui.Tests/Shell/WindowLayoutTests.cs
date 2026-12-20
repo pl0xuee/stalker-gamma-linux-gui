@@ -132,12 +132,14 @@ public class WindowLayoutTests
     }
 
     [Theory]
-    [InlineData(240, 700, 240)]
-    [InlineData(50, 700, 120)]
-    [InlineData(600, 700, 420)]
-    [InlineData(double.NaN, 700, 240)]
-    [InlineData(0, 700, 240)]
+    [InlineData(240, 760, 240)]
+    [InlineData(50, 760, 120)]
+    [InlineData(600, 700, 180)]
+    [InlineData(600, 1000, 480)]
+    [InlineData(240, 640, 120)]
+    [InlineData(double.NaN, 760, 240)]
+    [InlineData(0, 760, 240)]
     [InlineData(300, 100, 120)]
-    public void LogPane_StaysBetweenItsMinimumAndShare(double height, double available, double expected) =>
+    public void LogPane_StaysBetweenItsMinimumAndWhatThePageNeeds(double height, double available, double expected) =>
         Assert.Equal(expected, WindowLayout.ClampLogPane(height, available), 3);
 }

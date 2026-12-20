@@ -28,6 +28,12 @@ public static class WindowLayout
     public const double LogPaneMaxShare = 0.6;
 
     /// <summary>
+    /// What the log pane leaves to the page above it: enough for the Mods page's header rows and
+    /// a few rows of its list, which doesn't scroll as a page.
+    /// </summary>
+    public const double PageMinHeight = 520;
+
+    /// <summary>
     /// The saved placement made to fit <paramref name="workingArea"/> (screen pixels, without
     /// panels and docks) at <paramref name="scaling"/>: sizes are clamped between the window
     /// minimum and the screen, and a saved position moves just enough to bring the window
@@ -90,16 +96,22 @@ public static class WindowLayout
         return best;
     }
 
-    /// <summary>The log pane height kept between its minimum and its share of <paramref name="available"/>.</summary>
+    /// <summary>The log pane height kept between its minimum and <see cref="LogPaneMax"/>.</summary>
     public static double ClampLogPane(double height, double available)
     {
         if (double.IsNaN(height) || height <= 0)
         {
             height = LogPaneDefaultHeight;
         }
-        var max = Math.Max(LogPaneMinHeight, available * LogPaneMaxShare);
-        return Math.Clamp(height, LogPaneMinHeight, max);
+        return Math.Clamp(height, LogPaneMinHeight, LogPaneMax(available));
     }
+
+    /// <summary>
+    /// The tallest the log pane may be in a content column <paramref name="available"/> high: its
+    /// share, less whatever the page needs to keep <see cref="PageMinHeight"/>, never under its minimum.
+    /// </summary>
+    public static double LogPaneMax(double available) =>
+        Math.Max(LogPaneMinHeight, Math.Min(available * LogPaneMaxShare, available - PageMinHeight));
 
     private static double FitLength(double? saved, double fallback, double min, double screen)
     {

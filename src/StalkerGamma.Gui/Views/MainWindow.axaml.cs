@@ -136,8 +136,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Sizes the log row: its saved height while open, kept between 120px and 60% of the
-    /// column so the page always stays usable; nothing while closed.
+    /// Sizes the log row: its saved height while open, kept between 120px and what leaves the
+    /// page usable (see <see cref="WindowLayout.LogPaneMax"/>); nothing while closed.
     /// </summary>
     private void UpdateLogRow()
     {
@@ -155,7 +155,7 @@ public partial class MainWindow : Window
         }
         var height = WindowLayout.ClampLogPane(_logHeight, available);
         LogRow.MinHeight = WindowLayout.LogPaneMinHeight;
-        LogRow.MaxHeight = Math.Max(WindowLayout.LogPaneMinHeight, available * WindowLayout.LogPaneMaxShare);
+        LogRow.MaxHeight = WindowLayout.LogPaneMax(available);
         LogRow.Height = new GridLength(height);
     }
 
