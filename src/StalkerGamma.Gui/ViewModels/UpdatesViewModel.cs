@@ -118,15 +118,20 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
     public bool IsNotInstalled => State == UpdatesPageState.NotInstalled;
     public bool IsApplying => State == UpdatesPageState.Applying;
     public bool IsChecking => State == UpdatesPageState.Checking;
-    public bool IsNeverChecked => State == UpdatesPageState.NeverChecked;
+    // An unfinished install has its own banner pointing to Install; inviting a check under it would contradict it.
+    public bool IsNeverChecked => State == UpdatesPageState.NeverChecked && !HasInstallResume;
     public bool IsCheckFailed => State == UpdatesPageState.CheckFailed;
     public bool IsCheckCancelled => State == UpdatesPageState.CheckCancelled;
     public bool IsUpToDate => State == UpdatesPageState.UpToDate;
-    public bool IsFoundEarlier => State == UpdatesPageState.FoundEarlier;
+    public bool IsFoundEarlier => State == UpdatesPageState.FoundEarlier && !HasInstallResume;
     public bool HasUpdates => State == UpdatesPageState.UpdatesFound;
 
-    /// <summary>Check, Apply and the options; hidden when there's nothing to update or it's running.</summary>
-    public bool ShowActions => State is not (UpdatesPageState.NotInstalled or UpdatesPageState.Applying);
+    /// <summary>
+    /// Check, Apply and the options; hidden when there's nothing to update, it's running, or an
+    /// unfinished install has to be resumed first.
+    /// </summary>
+    public bool ShowActions =>
+        State is not (UpdatesPageState.NotInstalled or UpdatesPageState.Applying) && !HasInstallResume;
 
     // Summary chips
 
@@ -223,6 +228,7 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
 
     /// <summary>An install stopped part way; updating on top of it would leave GAMMA broken.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNeverChecked), nameof(IsFoundEarlier), nameof(ShowActions))]
     public partial bool HasInstallResume { get; private set; }
 
     [ObservableProperty]
@@ -277,6 +283,7 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
             && _status.LastOutcome == UpdateCheckOutcome.UpdatesAvailable
             && _guiSettings.Current.CheckUpdatesOnStartup
             && _installState.Current.GammaInstalled
+            && !HasInstallResume
             && !_runner.IsBusy
         )
         {
@@ -357,7 +364,7 @@ public partial class UpdatesViewModel : ViewModelBase, IPageViewModel
         await _checks.CheckAsync(quiet: false);
     }
 
-    private bool CanCheck() => _installState.Current.GammaInstalled && !_runner.IsBusy;
+    private bool CanCheck() => _installState.Current.GammaInstalled && !HasInstallResume && !_runner.IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanApply))]
     private Task ApplyAsync() => RunApplyAsync(resume: false);
