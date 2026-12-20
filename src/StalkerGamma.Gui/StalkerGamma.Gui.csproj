@@ -2,6 +2,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The app has no translations. Without this, .NET needs the host's ICU (an AppImage can't count
+         on it), and dev runs or distro builds would format numbers differently from the shipped app. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>

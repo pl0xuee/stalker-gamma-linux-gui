@@ -14,11 +14,10 @@ VERSION="${VERSION:-}"
 
 # Only usr/bin is generated; usr/share (AppStream metainfo, menu entry link) is checked in.
 rm -rf "$PUBLISH" "$APPDIR/usr/bin"
-# InvariantGlobalization: the app has no translations, and without it .NET needs the host's ICU,
-# which an AppImage can't count on.
+# InvariantGlobalization is set in the project file, so this build and dev runs format alike.
 dotnet publish "$ROOT/src/StalkerGamma.Gui/StalkerGamma.Gui.csproj" \
     -c Release -r linux-x64 --self-contained -o "$PUBLISH" \
-    -p:InvariantGlobalization=true ${VERSION:+"-p:Version=$VERSION"}
+    ${VERSION:+"-p:Version=$VERSION"}
 rm -f "$PUBLISH"/*.pdb
 
 "$ROOT/scripts/setup-deps.sh" "$PUBLISH"
@@ -44,7 +43,14 @@ if [[ ! -x "$APPIMAGETOOL" ]]; then
     chmod +x "$APPIMAGETOOL"
 fi
 
+# The metainfo is checked offline here. appimagetool's own check (-n turns it off) uses the host's
+# appstreamcli with network checks, which fails offline and whenever the screenshot URL isn't on
+# main yet.
+if command -v appstreamcli >/dev/null; then
+    appstreamcli validate-tree --no-net "$APPDIR"
+fi
+
 # APPIMAGE_EXTRACT_AND_RUN lets appimagetool run without FUSE (CI runners, containers).
-APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" "$APPDIR" "$OUT"
+APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" -n "$APPDIR" "$OUT"
 chmod +x "$OUT"
 echo "Built: $OUT"
