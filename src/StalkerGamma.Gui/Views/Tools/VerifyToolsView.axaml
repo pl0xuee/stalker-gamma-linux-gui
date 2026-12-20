@@ -39,7 +39,7 @@
                             <Button Classes="ghost" Content="Show details"
                                     Command="{Binding Context.ShowDetailsCommand}"
                                     IsVisible="{Binding AnomalyResult.HasDetails, FallbackValue=False}"/>
-                            <Button Classes="accent" Content="Reinstall Anomaly"
+                            <Button Content="Reinstall Anomaly"
                                     Command="{Binding ReinstallAnomalyCommand}"
                                     IsVisible="{Binding CanReinstallAnomaly}"
                                     ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True"/>
@@ -105,7 +105,7 @@
                             <Button Classes="ghost" Content="Show details"
                                     Command="{Binding Context.ShowDetailsCommand}"
                                     IsVisible="{Binding GammaResult.HasDetails, FallbackValue=False}"/>
-                            <Button Classes="accent" Content="Repair"
+                            <Button Content="Repair"
                                     Command="{Binding RepairCommand}"
                                     IsVisible="{Binding CanRepair}"
                                     ToolTip.Tip="{Binding ChangingBlock}" ToolTip.ShowOnDisabled="True"/>
