@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. The release workflow publishes the
 matching version's section as the GitHub release notes, so keep the headings as `## vX.Y.Z`.
 
+## v0.3.2
+
+### Fixed
+- **Steam setup on current Steam clients.** Repair prerequisites failed for every component
+  with `FileNotFoundError: ... appcache/appinfo.vdf`. Steam's November 2026 client no longer
+  has that file, and protontricks older than 1.15.1 crashes looking for it. Setup now tells
+  protontricks which Proton to use, so it doesn't look, and works with older protontricks too.
+  The copyable protontricks command on the Steam page includes the same setting.
+- If protontricks itself crashes, setup stops after the first try and says to update
+  protontricks, instead of retrying every component.
+
 ## v0.3.1
 
 ### Fixed
