@@ -18,6 +18,35 @@ public enum ProtontricksSource
     Flatpak,
 }
 
+/// <summary>Why protontricks didn't install a component.</summary>
+public enum ProtontricksProblem
+{
+    Unknown,
+    ShortcutNotFound,
+    ProtonNotFound,
+    SteamNotFound,
+    CouldNotStart,
+    DiskFull,
+    ChecksumMismatch,
+    Download,
+    TimedOut,
+}
+
+internal static class ProtontricksProblemExtensions
+{
+    /// <summary>Problems with protontricks or the shortcut rather than with one download.</summary>
+    public static bool AffectsEveryComponent(this ProtontricksProblem problem) =>
+        problem
+            is ProtontricksProblem.ShortcutNotFound
+                or ProtontricksProblem.ProtonNotFound
+                or ProtontricksProblem.SteamNotFound
+                or ProtontricksProblem.CouldNotStart
+                or ProtontricksProblem.DiskFull;
+}
+
+/// <param name="Detail">protontricks' last output line, or what stopped it.</param>
+internal sealed record ComponentFailure(string Verb, ProtontricksProblem Problem, string Detail);
+
 /// <summary>The protontricks this machine has.</summary>
 /// <param name="Executable">The protontricks program, or flatpak for the Flatpak version.</param>
 /// <param name="Version">E.g. "1.12.1"; null when it couldn't be read.</param>
@@ -46,6 +75,12 @@ public partial class ProtontricksService(LogService log)
     public const string FlatpakAppId = "com.github.Matoking.protontricks";
 
     public static readonly TimeSpan AttemptTimeout = TimeSpan.FromMinutes(45);
+
+    private const int AttemptsPerComponent = 2;
+
+    /// <summary>Runs a child process; tests replace it with a fake protontricks.</summary>
+    internal Func<ProcessStartInfo, TimeSpan, CancellationToken, Action<string>?, Task<ChildResult>> RunProcess { get; set; } =
+        ChildProcess.RunAsync;
 
     /// <summary>What every GAMMA prefix gets, from the community Linux guide.</summary>
     public static readonly string[] BaseComponents =
@@ -120,8 +155,11 @@ public partial class ProtontricksService(LogService log)
     }
 
     /// <summary>
-    /// Installs <paramref name="components"/> that the prefix doesn't have yet. Retries twice
-    /// with whatever is still missing, stopping the prefix's wine processes in between.
+    /// Installs <paramref name="components"/> that the prefix doesn't have yet, one protontricks
+    /// run per component. winetricks stops at the first verb that fails, so a single bad download
+    /// in one long run would leave every later component uninstalled. Each component gets a
+    /// second try after the prefix's wine processes are stopped; the rest still install when one
+    /// fails, and the error names what went wrong.
     /// </summary>
     public async Task InstallComponentsAsync(
         ProtontricksInfo pt,
@@ -134,56 +172,165 @@ public partial class ProtontricksService(LogService log)
     )
     {
         var pfx = PrefixDir(steam, unsignedAppId);
-        var pending = components.Except(ReadInstalled(pfx)).ToList();
+        var pending = MissingIn(pfx, components);
         if (pending.Count == 0)
         {
             log.Append("All Windows components are already installed");
             return;
         }
 
-        const int attempts = 3;
-        for (var attempt = 1; attempt <= attempts; attempt++)
+        log.Append($"Installing {string.Join(", ", pending)} with protontricks, one at a time");
+        var failures = new List<ComponentFailure>();
+        for (var i = 0; i < pending.Count; i++)
         {
-            var batch = pending;
-            log.Append(
-                attempt == 1
-                    ? $"Installing {string.Join(", ", batch)} with protontricks"
-                    : $"Trying again ({attempt} of {attempts}): {string.Join(", ", batch)}"
-            );
-            progress?.Invoke(Describe(batch, null));
+            var verb = pending[i];
+            ComponentFailure? failure = null;
+            for (var attempt = 1; attempt <= AttemptsPerComponent; attempt++)
+            {
+                ct.ThrowIfCancellationRequested();
+                progress?.Invoke($"Installing {verb} ({i + 1} of {pending.Count})");
+                if (attempt > 1)
+                {
+                    log.Append($"Trying {verb} again");
+                }
 
-            string output;
-            try
-            {
-                var psi = Invocation(pt, steam, ["--no-bwrap", Id(unsignedAppId), "-q", .. batch]);
-                var result = await ChildProcess.RunAsync(
-                    psi,
-                    AttemptTimeout,
-                    ct,
-                    line => OnLine(line, batch, progress)
-                );
-                output = result.ExitCode == 0 ? "" : result.Output;
+                failure = await InstallOneAsync(pt, steam, unsignedAppId, pfx, verb, ct);
+                if (failure is null)
+                {
+                    log.Append($"Installed {verb}");
+                    break;
+                }
+                log.Append($"{verb} didn't install: {failure.Detail}");
+                await ProtonPrefixService.KillWineserverAsync(tool, pfx);
+                if (failure.Problem.AffectsEveryComponent())
+                {
+                    // protontricks itself can't run for this shortcut; every other component would
+                    // fail the same way, so say why now instead of after many slow attempts.
+                    throw new InvalidOperationException(FailureMessage([failure], tool));
+                }
             }
-            catch (TimeoutException e)
+            if (failure is not null)
             {
-                output = e.Message;
+                failures.Add(failure);
             }
-
-            pending = components.Except(ReadInstalled(pfx)).ToList();
-            if (pending.Count == 0)
-            {
-                log.Append("Windows components installed");
-                return;
-            }
-            if (!string.IsNullOrWhiteSpace(output))
-            {
-                log.Append(LastLines(output, 8));
-            }
-            await ProtonPrefixService.KillWineserverAsync(tool, pfx);
         }
-        throw new InvalidOperationException(
-            $"protontricks couldn't install {JoinWords(pending)}. Check your internet connection, then press Repair prerequisites."
-        );
+
+        if (failures.Count == 0)
+        {
+            log.Append("Windows components installed");
+            return;
+        }
+        var installed = pending.Count - failures.Count;
+        if (installed > 0)
+        {
+            log.Append($"Installed {installed} of {pending.Count} components");
+        }
+        throw new InvalidOperationException(FailureMessage(failures, tool));
+    }
+
+    /// <summary>One protontricks run for <paramref name="verb"/>; null when winetricks recorded it.</summary>
+    private async Task<ComponentFailure?> InstallOneAsync(
+        ProtontricksInfo pt,
+        SteamInstallation steam,
+        long unsignedAppId,
+        string pfx,
+        string verb,
+        CancellationToken ct
+    )
+    {
+        string output;
+        try
+        {
+            var psi = Invocation(pt, steam, ["--no-bwrap", Id(unsignedAppId), "-q", verb]);
+            var result = await RunProcess(psi, AttemptTimeout, ct, OnLine);
+            output = result.Output;
+        }
+        catch (TimeoutException)
+        {
+            return new ComponentFailure(verb, ProtontricksProblem.TimedOut, $"stopped after {AttemptTimeout.TotalMinutes:0} minutes");
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            return new ComponentFailure(verb, ProtontricksProblem.CouldNotStart, e.Message);
+        }
+
+        if (ReadInstalled(pfx).Contains(verb))
+        {
+            return null;
+        }
+        var detail = LastLines(output, 1);
+        if (detail.Length > 0)
+        {
+            log.Append(LastLines(output, 12));
+        }
+        return new ComponentFailure(verb, Classify(output), detail.Length == 0 ? "protontricks gave no output" : detail);
+    }
+
+    /// <summary>What a failed protontricks run most likely ran into, read from its output.</summary>
+    internal static ProtontricksProblem Classify(string output)
+    {
+        bool Has(string text) => output.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+        if (Has("app ID could not be found") || Has("Steam app with the given app ID"))
+        {
+            return ProtontricksProblem.ShortcutNotFound;
+        }
+        if (Has("Proton installation could not be found"))
+        {
+            return ProtontricksProblem.ProtonNotFound;
+        }
+        if (Has("Steam installation") && Has("not found"))
+        {
+            return ProtontricksProblem.SteamNotFound;
+        }
+        if (Has("No space left on device"))
+        {
+            return ProtontricksProblem.DiskFull;
+        }
+        if (Has("sha256sum mismatch") || Has("checksum mismatch"))
+        {
+            return ProtontricksProblem.ChecksumMismatch;
+        }
+        if (
+            Has("Could not resolve host")
+            || Has("Temporary failure in name resolution")
+            || Has("Failed to download")
+            || Has("download failed")
+            || Has("Connection timed out")
+            || Has("Network is unreachable")
+            || Has("curl: (")
+        )
+        {
+            return ProtontricksProblem.Download;
+        }
+        return ProtontricksProblem.Unknown;
+    }
+
+    /// <summary>The player-facing error for components that didn't install.</summary>
+    internal static string FailureMessage(IReadOnlyList<ComponentFailure> failures, CompatTool tool)
+    {
+        var verbs = JoinWords(failures.Select(f => f.Verb).ToList());
+        var first = failures[0];
+        // When the components failed in different ways, the first reason is the one to fix first.
+        return first.Problem switch
+        {
+            ProtontricksProblem.ShortcutNotFound =>
+                "protontricks can't find the GAMMA shortcut. Start Steam once and close it again so the shortcut is registered, then press Repair prerequisites.",
+            ProtontricksProblem.ProtonNotFound =>
+                $"protontricks can't find {tool.DisplayName}, the Proton GAMMA is set to use. Update protontricks, or pick another Proton on this page and press Update Steam setup.",
+            ProtontricksProblem.SteamNotFound =>
+                "protontricks can't find your Steam folder. If you use the Flatpak protontricks, press Repair prerequisites once more so it's given access.",
+            ProtontricksProblem.CouldNotStart => $"protontricks couldn't be started: {first.Detail}",
+            ProtontricksProblem.DiskFull =>
+                $"Couldn't install {verbs}: the disk is full. Free up some space, then press Repair prerequisites.",
+            ProtontricksProblem.ChecksumMismatch =>
+                $"Couldn't install {verbs}: a download didn't match the checksum winetricks expects, which usually means winetricks is out of date. Update winetricks (or protontricks), then press Repair prerequisites.",
+            ProtontricksProblem.Download =>
+                $"Couldn't download {verbs}. Check your internet connection, then press Repair prerequisites.",
+            ProtontricksProblem.TimedOut =>
+                $"Installing {verbs} took longer than {AttemptTimeout.TotalMinutes:0} minutes and was stopped. Press Repair prerequisites to try again.",
+            _ => $"protontricks couldn't install {verbs}. Its last message was \"{first.Detail}\". The full output is in the log.",
+        };
     }
 
     /// <summary>Of <paramref name="components"/>, those the prefix doesn't have, in order.</summary>
@@ -295,31 +442,13 @@ public partial class ProtontricksService(LogService log)
         );
     }
 
-    private void OnLine(string line, IReadOnlyList<string> batch, Action<string>? progress)
+    private void OnLine(string line)
     {
         var t = line.Trim();
-        if (t.Length == 0)
-        {
-            return;
-        }
-        if (CallRx().Match(t) is { Success: true } call)
-        {
-            progress?.Invoke(Describe(batch, call.Groups["verb"].Value));
-        }
-        if (IsProgressLine(t))
+        if (t.Length > 0 && IsProgressLine(t))
         {
             log.Append($"  {t}");
         }
-    }
-
-    private static string Describe(IReadOnlyList<string> batch, string? verb)
-    {
-        if (verb is null || !batch.Contains(verb, StringComparer.OrdinalIgnoreCase))
-        {
-            return batch.Count == 1 ? $"Installing {batch[0]}" : $"Installing {batch.Count} components";
-        }
-        var index = batch.ToList().FindIndex(v => v.Equals(verb, StringComparison.OrdinalIgnoreCase)) + 1;
-        return $"Installing {verb} ({index} of {batch.Count})";
     }
 
     /// <summary>Winetricks lines worth surfacing: per-verb execution, downloads, problems.</summary>
@@ -351,6 +480,4 @@ public partial class ProtontricksService(LogService log)
     [GeneratedRegex(@"^\s*Version:\s*(?<v>\S+)", RegexOptions.Multiline)]
     private static partial Regex FlatpakVersionRx();
 
-    [GeneratedRegex(@"^Executing w_do_call (?<verb>\S+)")]
-    private static partial Regex CallRx();
 }
