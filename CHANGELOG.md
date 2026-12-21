@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. The release workflow publishes the
 matching version's section as the GitHub release notes, so keep the headings as `## vX.Y.Z`.
 
+## v0.3.1
+
+### Fixed
+- **Steam setup: Windows components.** Repair prerequisites could fail with every component
+  listed as not installed, and always told you to check your internet connection. winetricks
+  stops at the first component that fails, so installing all eight in one go left the rest
+  uninstalled. They now install one at a time, each with a second try, and the others still
+  install when one fails. The error says what actually went wrong (the shortcut or Proton
+  version can't be found, the disk is full, a download failed or didn't match its checksum)
+  and quotes protontricks' last message otherwise, and the progress line shows which component
+  is installing ("Installing d3dx9 (5 of 8)").
+
 ## v0.3.0
 
 ### Added
