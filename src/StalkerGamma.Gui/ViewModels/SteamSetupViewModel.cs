@@ -1082,7 +1082,12 @@ public partial class SteamSetupViewModel : ViewModelBase, IPageViewModel
         var shortcut = inspection.ManualShortcut;
         ManualProtontricks = shortcut is null
             ? null
-            : ProtontricksService.ManualCommand(pf.Protontricks, shortcut.UnsignedAppId, ProtontricksService.Components(ExtraComponents));
+            : ProtontricksService.ManualCommand(
+                pf.Protontricks,
+                shortcut.UnsignedAppId,
+                ProtontricksService.Components(ExtraComponents),
+                SelectedTool
+            );
         ManualOverride = IsFlatpak
             ? "flatpak override --user "
                 + string.Join(' ', SteamPreflightService.LaunchPaths(p).Select(path => HostCommands.ShellQuote($"--filesystem={path}")))

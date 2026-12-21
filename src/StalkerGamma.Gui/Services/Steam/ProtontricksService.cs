@@ -30,6 +30,12 @@ public enum ProtontricksProblem
     ChecksumMismatch,
     Download,
     TimedOut,
+
+    /// <summary>protontricks itself crashed (a Python traceback) before winetricks ran.</summary>
+    Crashed,
+
+    /// <summary>protontricks crashed reading Steam's appinfo, which newer Steam clients changed.</summary>
+    OutdatedForSteam,
 }
 
 internal static class ProtontricksProblemExtensions
@@ -41,7 +47,9 @@ internal static class ProtontricksProblemExtensions
                 or ProtontricksProblem.ProtonNotFound
                 or ProtontricksProblem.SteamNotFound
                 or ProtontricksProblem.CouldNotStart
-                or ProtontricksProblem.DiskFull;
+                or ProtontricksProblem.DiskFull
+                or ProtontricksProblem.Crashed
+                or ProtontricksProblem.OutdatedForSteam;
 }
 
 /// <param name="Detail">protontricks' last output line, or what stopped it.</param>
@@ -179,7 +187,10 @@ public partial class ProtontricksService(LogService log)
             return;
         }
 
-        log.Append($"Installing {string.Join(", ", pending)} with protontricks, one at a time");
+        // Naming the Proton outright keeps protontricks from working it out from Steam's
+        // appinfo cache, which crashes protontricks older than 1.15.1 on current Steam clients.
+        string? protonName = ProtontricksName(tool);
+        log.Append($"Installing {string.Join(", ", pending)} with protontricks and {protonName}, one at a time");
         var failures = new List<ComponentFailure>();
         for (var i = 0; i < pending.Count; i++)
         {
@@ -194,7 +205,7 @@ public partial class ProtontricksService(LogService log)
                     log.Append($"Trying {verb} again");
                 }
 
-                failure = await InstallOneAsync(pt, steam, unsignedAppId, pfx, verb, ct);
+                failure = await InstallOneAsync(pt, steam, unsignedAppId, pfx, verb, protonName, ct);
                 if (failure is null)
                 {
                     log.Append($"Installed {verb}");
@@ -202,6 +213,15 @@ public partial class ProtontricksService(LogService log)
                 }
                 log.Append($"{verb} didn't install: {failure.Detail}");
                 await ProtonPrefixService.KillWineserverAsync(tool, pfx);
+                if (failure.Problem == ProtontricksProblem.ProtonNotFound && protonName is not null)
+                {
+                    // protontricks lists Protons under its own names; if it doesn't know this one
+                    // by ours, let it find the Proton Steam has set for the shortcut instead.
+                    log.Append($"protontricks doesn't list {protonName}; letting it find the Proton Steam has set");
+                    protonName = null;
+                    attempt--;
+                    continue;
+                }
                 if (failure.Problem.AffectsEveryComponent())
                 {
                     // protontricks itself can't run for this shortcut; every other component would
@@ -235,13 +255,14 @@ public partial class ProtontricksService(LogService log)
         long unsignedAppId,
         string pfx,
         string verb,
+        string? protonName,
         CancellationToken ct
     )
     {
         string output;
         try
         {
-            var psi = Invocation(pt, steam, ["--no-bwrap", Id(unsignedAppId), "-q", verb]);
+            var psi = Invocation(pt, steam, protonName, ["--no-bwrap", Id(unsignedAppId), "-q", verb]);
             var result = await RunProcess(psi, AttemptTimeout, ct, OnLine);
             output = result.Output;
         }
@@ -287,6 +308,10 @@ public partial class ProtontricksService(LogService log)
         {
             return ProtontricksProblem.DiskFull;
         }
+        if (Has("Traceback (most recent call last)"))
+        {
+            return Has("appinfo") ? ProtontricksProblem.OutdatedForSteam : ProtontricksProblem.Crashed;
+        }
         if (Has("sha256sum mismatch") || Has("checksum mismatch"))
         {
             return ProtontricksProblem.ChecksumMismatch;
@@ -327,6 +352,10 @@ public partial class ProtontricksService(LogService log)
                 $"Couldn't install {verbs}: a download didn't match the checksum winetricks expects, which usually means winetricks is out of date. Update winetricks (or protontricks), then press Repair prerequisites.",
             ProtontricksProblem.Download =>
                 $"Couldn't download {verbs}. Check your internet connection, then press Repair prerequisites.",
+            ProtontricksProblem.OutdatedForSteam =>
+                "Your protontricks is too old for the current Steam client and crashes reading Steam's app list. Update protontricks to 1.15.2 or newer, then press Repair prerequisites.",
+            ProtontricksProblem.Crashed =>
+                $"protontricks crashed before it could install anything: \"{first.Detail}\". Updating protontricks usually fixes this; the full output is in the log.",
             ProtontricksProblem.TimedOut =>
                 $"Installing {verbs} took longer than {AttemptTimeout.TotalMinutes:0} minutes and was stopped. Press Repair prerequisites to try again.",
             _ => $"protontricks couldn't install {verbs}. Its last message was \"{first.Detail}\". The full output is in the log.",
@@ -342,8 +371,59 @@ public partial class ProtontricksService(LogService log)
         components.Except(ReadInstalled(pfx)).ToList();
 
     /// <summary>The command a player can paste into a terminal to do what setup does.</summary>
-    public static string ManualCommand(ProtontricksInfo? pt, long unsignedAppId, IEnumerable<string> components) =>
-        $"{pt?.DisplayCommand ?? "protontricks"} --no-bwrap {Id(unsignedAppId)} -q {string.Join(' ', components)}";
+    public static string ManualCommand(
+        ProtontricksInfo? pt,
+        long unsignedAppId,
+        IEnumerable<string> components,
+        CompatTool? tool = null
+    )
+    {
+        var tail = $"--no-bwrap {Id(unsignedAppId)} -q {string.Join(' ', components)}";
+        if (tool is null)
+        {
+            return $"{pt?.DisplayCommand ?? "protontricks"} {tail}";
+        }
+        var name = ProtontricksName(tool);
+        return pt?.Source == ProtontricksSource.Flatpak
+            ? $"flatpak run {HostCommands.ShellQuote($"--env=PROTON_VERSION={name}")} {FlatpakAppId} {tail}"
+            : $"PROTON_VERSION={HostCommands.ShellQuote(name)} protontricks {tail}";
+    }
+
+    /// <summary>
+    /// The name protontricks lists <paramref name="tool"/> under, for $PROTON_VERSION: a custom
+    /// build's compatibilitytool.vdf key, or the "name" in a Valve Proton's appmanifest.
+    /// </summary>
+    internal static string ProtontricksName(CompatTool tool)
+    {
+        if (!tool.IsValve)
+        {
+            return tool.InternalName;
+        }
+        var dir = Path.TrimEndingDirectorySeparator(tool.Directory);
+        var folder = Path.GetFileName(dir);
+        var steamapps = Path.GetDirectoryName(Path.GetDirectoryName(dir));
+        if (steamapps is null || !Directory.Exists(steamapps))
+        {
+            return folder;
+        }
+        foreach (var acf in Directory.EnumerateFiles(steamapps, "appmanifest_*.acf"))
+        {
+            try
+            {
+                var state = TextVdf.Map(TextVdf.Parse(File.ReadAllText(acf)), "AppState");
+                if (
+                    state is not null
+                    && string.Equals(TextVdf.Str(state, "installdir"), folder, StringComparison.Ordinal)
+                    && TextVdf.Str(state, "name") is { Length: > 0 } name
+                )
+                {
+                    return name;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        }
+        return folder;
+    }
 
     /// <summary>
     /// Verbs winetricks recorded as installed. Whole lines only: "d3dx9" must not be satisfied
@@ -419,7 +499,12 @@ public partial class ProtontricksService(LogService log)
     /// The process for one protontricks run. STEAM_DIR names the Steam folder outright, so
     /// protontricks can't pick a different install (e.g. a leftover Flatpak Steam).
     /// </summary>
-    private static ProcessStartInfo Invocation(ProtontricksInfo pt, SteamInstallation steam, IEnumerable<string> args)
+    private static ProcessStartInfo Invocation(
+        ProtontricksInfo pt,
+        SteamInstallation steam,
+        string? protonName,
+        IEnumerable<string> args
+    )
     {
         var env = new Dictionary<string, string>
         {
@@ -427,6 +512,10 @@ public partial class ProtontricksService(LogService log)
             ["WINEDEBUG"] = "-all",
             ["WINETRICKS_SUPER_QUIET"] = "1",
         };
+        if (protonName is not null)
+        {
+            env["PROTON_VERSION"] = protonName;
+        }
         if (pt.Source == ProtontricksSource.Native)
         {
             var psi = ChildProcess.Command(pt.Executable, args);

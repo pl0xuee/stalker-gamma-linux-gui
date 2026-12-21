@@ -167,7 +167,14 @@ public sealed class ProtontricksServiceTests : IDisposable
     /// A protontricks stand-in that records the verb winetricks was asked for, the way the real
     /// one does, unless it's <paramref name="fails"/> (or "*" for every verb).
     /// </summary>
-    private (ProtontricksService, SteamInstallation, List<string>) FakeProtontricks(string? fails, string output)
+    private (ProtontricksService, SteamInstallation, List<string>) FakeProtontricks(string? fails, string output) =>
+        FakeProtontricks((verb, _) => fails == "*" || verb == fails ? output : null);
+
+    /// <summary>
+    /// A protontricks stand-in: <paramref name="run"/> gets the verb and $PROTON_VERSION and returns
+    /// null to install the verb, or the output of a failed run.
+    /// </summary>
+    private (ProtontricksService, SteamInstallation, List<string>) FakeProtontricks(Func<string, string?, string?> run)
     {
         var steam = new SteamInstallation(_dir.Path, "1");
         var calls = new List<string>();
@@ -177,17 +184,104 @@ public sealed class ProtontricksServiceTests : IDisposable
             RunProcess = (psi, _, _, _) =>
             {
                 Assert.Equal(["--no-bwrap", AppId.ToString(), "-q"], psi.ArgumentList.SkipLast(1));
+                Assert.Equal(_dir.Path, psi.Environment["STEAM_DIR"]);
                 var verb = psi.ArgumentList[^1];
                 calls.Add(verb);
-                if (fails != "*" && verb != fails)
+                psi.Environment.TryGetValue("PROTON_VERSION", out var proton);
+                if (run(verb, proton) is { } output)
                 {
-                    Directory.CreateDirectory(pfx);
-                    File.AppendAllText(Path.Join(pfx, "winetricks.log"), verb + "\n");
-                    return Task.FromResult(new ChildResult(0, "", ""));
+                    return Task.FromResult(new ChildResult(1, "", output));
                 }
-                return Task.FromResult(new ChildResult(1, "", output));
+                Directory.CreateDirectory(pfx);
+                File.AppendAllText(Path.Join(pfx, "winetricks.log"), verb + "\n");
+                return Task.FromResult(new ChildResult(0, "", ""));
             },
         };
         return (service, steam, calls);
+    }
+
+    private const string AppinfoCrash = """
+        Traceback (most recent call last):
+          File "/usr/lib/python3.14/site-packages/protontricks/steam.py", line 749, in find_steam_compat_tool_app
+            section for section in iter_appinfo_sections(appinfo_path)
+        FileNotFoundError: [Errno 2] No such file or directory: '/home/p/.local/share/Steam/appcache/appinfo.vdf'
+        """;
+
+    [Fact]
+    public async Task InstallComponents_NamesTheProtonSoProtontricksSkipsSteamsAppinfo()
+    {
+        var seen = new List<string?>();
+        var (service, steam, _) = FakeProtontricks((_, proton) =>
+        {
+            seen.Add(proton);
+            return null;
+        });
+
+        await service.InstallComponentsAsync(Pt(), steam, Tool(), AppId, ["d3dx9", "quartz"], null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["GE-Proton10-4", "GE-Proton10-4"], seen);
+    }
+
+    [Fact]
+    public async Task InstallComponents_ProtontricksCrashingOnAppinfo_StopsAtOnceAndSaysToUpdateIt()
+    {
+        var (service, steam, calls) = FakeProtontricks(fails: "*", output: AppinfoCrash);
+
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.InstallComponentsAsync(Pt(), steam, Tool(), AppId, ["d3dx9", "quartz"], null, TestContext.Current.CancellationToken)
+        );
+
+        Assert.Equal(["d3dx9"], calls);
+        Assert.Contains("Update protontricks to 1.15.2", e.Message);
+    }
+
+    [Fact]
+    public async Task InstallComponents_ProtonNameUnknownToProtontricks_RetriesLettingItChoose()
+    {
+        var (service, steam, calls) = FakeProtontricks((_, proton) =>
+            proton is null ? null : "$PROTON_VERSION was set but matching Proton installation could not be found."
+        );
+
+        await service.InstallComponentsAsync(Pt(), steam, Tool(), AppId, ["d3dx9", "quartz"], null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["d3dx9", "d3dx9", "quartz"], calls);
+    }
+
+    [Theory]
+    [InlineData("Traceback (most recent call last):\nKeyError: 'compat_tools'", ProtontricksProblem.Crashed)]
+    [InlineData(AppinfoCrash, ProtontricksProblem.OutdatedForSteam)]
+    [InlineData("$PROTON_VERSION was set but matching Proton installation could not be found.", ProtontricksProblem.ProtonNotFound)]
+    public void Classify_ProtontricksCrashes(string output, ProtontricksProblem expected) =>
+        Assert.Equal(expected, ProtontricksService.Classify(output));
+
+    [Fact]
+    public void ProtontricksName_ValveProton_IsTheAppmanifestName()
+    {
+        _dir.WriteFile(
+            "steamapps/appmanifest_2805730.acf",
+            "\"AppState\"\n{\n\t\"appid\"\t\"2805730\"\n\t\"name\"\t\"Proton 9.0 (Beta)\"\n\t\"installdir\"\t\"Proton 9.0\"\n}\n"
+        );
+        var valve = new CompatTool("proton_9", "Proton 9.0", _dir.Join("steamapps", "common", "Proton 9.0"), IsValve: true);
+        var noManifest = new CompatTool("proton_experimental", "Proton - Experimental", _dir.Join("steamapps", "common", "Proton - Experimental"), IsValve: true);
+
+        Assert.Equal("Proton 9.0 (Beta)", ProtontricksService.ProtontricksName(valve));
+        Assert.Equal("Proton - Experimental", ProtontricksService.ProtontricksName(noManifest));
+        Assert.Equal("GE-Proton10-4", ProtontricksService.ProtontricksName(Tool()));
+    }
+
+    [Fact]
+    public void ManualCommand_WithTool_SetsProtonVersionAsAnAssignment()
+    {
+        var valve = new CompatTool("proton_9", "Proton 9.0", _dir.Join("steamapps", "common", "Proton 9.0"), IsValve: true);
+        var flatpak = new ProtontricksInfo(ProtontricksSource.Flatpak, "/usr/bin/flatpak", "1.12.1", []);
+
+        Assert.Equal(
+            "PROTON_VERSION='Proton 9.0' protontricks --no-bwrap 4000000000 -q d3dx9",
+            ProtontricksService.ManualCommand(null, 4000000000, ["d3dx9"], valve)
+        );
+        Assert.Equal(
+            "flatpak run --env=PROTON_VERSION=GE-Proton10-4 com.github.Matoking.protontricks --no-bwrap 4000000000 -q d3dx9",
+            ProtontricksService.ManualCommand(flatpak, 4000000000, ["d3dx9"], Tool())
+        );
     }
 }
